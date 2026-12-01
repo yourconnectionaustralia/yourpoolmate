@@ -3,14 +3,21 @@
 //
 // Strategy (deliberately conservative):
 //   - Navigations: network-first, fall back to cached app shell when offline.
-//   - Same-origin static assets (js/css/svg/png/fonts): stale-while-revalidate.
+//   - Fingerprinted files under /assets/: the saved copy, if there is one.
+//   - Other same-origin static assets (js/css/svg/png/fonts):
+//     stale-while-revalidate.
 //   - Everything else (Supabase API, Stripe, cross-origin): never intercepted.
 //
 // Bump CACHE_VERSION on any release that changes cached assets — old caches
 // are deleted on activate.
 
-const CACHE_VERSION = 'ypm-v5-slow-load-signout';
+const CACHE_VERSION = 'ypm-v6-faster-first-load';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/logo.svg', '/icon-192.png'];
+
+// A file that no longer exists is answered with the app's HTML page and
+// status 200 (see _redirects). Saving that under a script's address would
+// stop that screen opening until the next cache version.
+const isUsableAsset = (res) => res.ok && !(res.headers.get('content-type') || '').includes('text/html');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -51,13 +58,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate
+  // Static assets
   if (/\.(js|css|svg|png|jpg|jpeg|webp|woff2?)$/.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then((cached) => {
+        // The name changes whenever the content does, so there is nothing
+        // to check with the server.
+        if (cached && url.pathname.startsWith('/assets/')) return cached;
         const network = fetch(req)
           .then((res) => {
-            if (res.ok) {
+            if (isUsableAsset(res)) {
               const copy = res.clone();
               caches.open(CACHE_VERSION).then((c) => c.put(req, copy));
             }
