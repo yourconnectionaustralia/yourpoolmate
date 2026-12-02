@@ -12,6 +12,7 @@ import AppSkeleton from './components/AppSkeleton.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import * as db from './lib/db.js';
 import { memberFormFromRow } from './lib/memberProfile.js';
+import { clearPendingPool, loadPendingPool, poolProfileFromAnswers } from './lib/pendingPool.js';
 import MemberProfileForm from './components/MemberProfileForm.jsx';
 import TestEditor, { PrintoutViewer } from './components/TestEditor.jsx';
 import ImportShopCsv, { AddPastChoice } from './components/ImportShopCsv.jsx';
@@ -57,7 +58,7 @@ import { TrialExpiredScreen } from './app/screens/TrialExpiredScreen.jsx';
 import { LogoMark } from './app/visuals.jsx';
 
 export default function App() {
-  const { user, session, loading, trialExpired, hasPoolProfile, recoveryMode, signOut } = useAuth();
+  const { user, session, loading, trialExpired, hasPoolProfile, setHasPoolProfile, recoveryMode, signOut } = useAuth();
 
   const [activeView, setActiveView] = useState('health');
   const [testData, setTestData] = useState(null);       // latest test
@@ -217,6 +218,39 @@ export default function App() {
     if (user?.id) loadAll(user.id);
     else setDataReady(false);
   }, [user?.id]);
+
+  // Pool-first sign-up (Dec 2026): the owner described their pool before
+  // making a login, and the answers waited in this browser. On the first
+  // sign-in with no pool profile, save them as the profile and go straight
+  // to the walkthrough, so the in-app setup sheet never shows. If the save
+  // fails, the setup sheet below is the fallback.
+  const [poolImport, setPoolImport] = useState('idle'); // 'idle' | 'saving' | 'failed'
+  useEffect(() => {
+    if (!user?.id || hasPoolProfile !== false || poolImport !== 'idle') return;
+    const answers = loadPendingPool();
+    if (!answers) return;
+    setPoolImport('saving');
+    db.savePoolProfile(user.id, poolProfileFromAnswers(answers))
+      .then(() => {
+        clearPendingPool();
+        setHasPoolProfile(true);
+        setPoolImport('idle');
+        loadAll(user.id);
+        let seen = false;
+        try { seen = localStorage.getItem(tourSeenKey) === '1'; } catch { /* private mode */ }
+        if (!seen) {
+          setActiveView('health');
+          setTourActive(true);
+        }
+      })
+      .catch((err) => {
+        console.error('Saving the sign-up pool details failed:', err);
+        setPoolImport('failed');
+      });
+  }, [user?.id, hasPoolProfile, poolImport]);
+  // Read on every render (a cheap localStorage read) so the setup sheet can't
+  // flash up in the moment before the effect above starts saving.
+  const pendingPoolWaiting = poolImport === 'saving' || (poolImport === 'idle' && hasPoolProfile === false && Boolean(loadPendingPool()));
 
   // Welcome and first-test emails go out as soon as they are due, not at the
   // next scheduled sweep. New members only; the server decides what is owed.
@@ -1038,7 +1072,7 @@ export default function App() {
           profile lookup errors (see AuthContext), so a network blip must not
           leave the user locked behind an unclosable sheet. It re-appears on the
           next app launch until a pool profile exists. */}
-      {hasPoolProfile === false && !onboardingDismissed && (
+      {hasPoolProfile === false && !onboardingDismissed && !pendingPoolWaiting && (
         <GuestOnboarding
           onComplete={() => {
             loadAll(user.id);

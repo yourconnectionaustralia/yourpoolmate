@@ -11,6 +11,8 @@ import {
   isPasswordRuleError,
   passwordProblem,
 } from '../lib/passwordRules.js'
+import PoolFirstSetup, { StepCount, SIGNUP_TOTAL_STEPS } from './PoolFirstSetup.jsx'
+import { EMPTY_POOL_ANSWERS, hasPoolAnswers, loadPendingPool, savePendingPool } from '../lib/pendingPool.js'
 
 // Seconds Supabase enforces between confirmation-email resends for the
 // same address. Calling sooner returns an error, so the button is gated.
@@ -119,6 +121,30 @@ function OrDivider({ children = 'or' }) {
   return <div className={styles.divider}><span>{children}</span></div>
 }
 
+// What the owner told us on the pool steps, with a way back to change it.
+function PoolSummary({ answers, onEdit }) {
+  if (!hasPoolAnswers(answers)) return null
+  const vol = parseFloat(answers.volumeL)
+  const bits = [
+    vol > 0 ? `${Math.round(vol).toLocaleString('en-AU')} L` : null,
+    answers.type || null,
+    answers.sanitiser || null,
+    answers.surface || null,
+    answers.hasCover === true ? 'Has a cover' : answers.hasCover === false ? 'No cover' : null,
+  ].filter(Boolean)
+  return (
+    <div className={styles.poolSummary}>
+      <div>
+        <div className={styles.poolSummaryTitle}>Your pool</div>
+        <div className={styles.poolSummaryText}>{bits.join(' · ')}</div>
+      </div>
+      <button type="button" className={styles.linkBtn} style={{ minHeight: 44 }} onClick={onEdit}>
+        Edit
+      </button>
+    </div>
+  )
+}
+
 // Password input with a built-in show/hide toggle.
 // Each field manages its own visibility so toggling one doesn't reveal another.
 function PasswordField({ id, label, value, onChange, placeholder, autoComplete, minLength, required }) {
@@ -175,7 +201,10 @@ export default function AuthScreen() {
     recoveryMode
   } = useAuth()
 
-  const [mode, setMode] = useState('start') // 'start' | 'signup' | 'login' | 'magic' | 'reset'
+  const [mode, setMode] = useState('start') // 'start' | 'pool' | 'signup' | 'login' | 'magic' | 'reset'
+  // Pool-first sign-up: answers from an earlier, unfinished attempt on this
+  // device are picked back up so the owner doesn't type them twice.
+  const [poolAnswers, setPoolAnswers] = useState(() => ({ ...EMPTY_POOL_ANSWERS, ...(loadPendingPool() || {}) }))
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -220,9 +249,16 @@ export default function AuthScreen() {
     // On success the browser is already on its way to Google.
   }
 
+  // Google leaves the page, so the pool answers must already be in storage.
+  function handleGoogleSignup() {
+    if (hasPoolAnswers(poolAnswers)) savePendingPool(poolAnswers)
+    handleGoogle()
+  }
+
   async function handleSignUp(e) {
     e.preventDefault()
     setError('')
+    if (hasPoolAnswers(poolAnswers)) savePendingPool(poolAnswers)
     if (!firstName.trim()) {
       setError('Please tell us your first name.')
       return
@@ -453,6 +489,11 @@ export default function AuthScreen() {
             We've sent a confirmation link to <strong>{email}</strong>.
             Click it to activate your account and start your free trial.
           </p>
+          {hasPoolAnswers(poolAnswers) && (
+            <p className={styles.formSubtext} style={{ fontSize: '1.0625rem', marginTop: 'var(--space-2)' }}>
+              Open the link on this device and your pool details will be waiting for you.
+            </p>
+          )}
           <p className={styles.formSubtext} style={{ fontSize: '1.0625rem', marginTop: 'var(--space-2)' }}>
             Can't find it? Check your spam or junk folder — and make sure the
             address above is spelled correctly.
@@ -594,11 +635,10 @@ export default function AuthScreen() {
           <div className={styles.actions}>
             <button
               className={styles.btnPrimary}
-              onClick={() => { resetFlowState(); setMode('signup') }}
+              onClick={() => { resetFlowState(); setMode('pool') }}
             >
               Start free trial
             </button>
-            <GoogleButton onClick={handleGoogle} disabled={loading} />
             <button
               className={styles.btnSecondary}
               onClick={() => { resetFlowState(); setMode('login') }}
@@ -609,6 +649,20 @@ export default function AuthScreen() {
 
           <LegalLine />
         </div>
+      </AuthLayout>
+    )
+  }
+
+  // ── Pool-first sign-up: pool questions before the login ───
+  if (mode === 'pool') {
+    return (
+      <AuthLayout>
+        <PoolFirstSetup
+          answers={poolAnswers}
+          setAnswers={setPoolAnswers}
+          onBack={() => { resetFlowState(); setMode('start') }}
+          onDone={() => { resetFlowState(); setMode('signup') }}
+        />
       </AuthLayout>
     )
   }
@@ -706,14 +760,18 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('start') }} aria-label="Back">
+          <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('pool') }} aria-label="Back">
             Back
           </button>
-          <div className={styles.brandRow}><BrandMark size={36} /></div>
-          <h2 className={styles.formHeading}>Start your free trial</h2>
-          <p className={styles.formSubtext}>30 days free. No credit card.</p>
+          <StepCount step={SIGNUP_TOTAL_STEPS} />
+          <h2 className={styles.formHeading}>Now create your login</h2>
+          <p className={styles.formSubtext}>
+            So your pool and every test you log are saved to your account. 30 days free. No credit card.
+          </p>
 
-          <GoogleButton onClick={handleGoogle} disabled={loading} />
+          <PoolSummary answers={poolAnswers} onEdit={() => { resetFlowState(); setMode('pool') }} />
+
+          <GoogleButton onClick={handleGoogleSignup} disabled={loading} />
           <OrDivider>or sign up with email</OrDivider>
 
           <form onSubmit={handleSignUp} className={styles.form} noValidate>
@@ -857,7 +915,7 @@ export default function AuthScreen() {
 
         <p className={styles.switchMode}>
           Don't have an account?{' '}
-          <button className={styles.linkBtn} onClick={() => { resetFlowState(); setMode('signup') }}>Start free trial</button>
+          <button className={styles.linkBtn} onClick={() => { resetFlowState(); setMode('pool') }}>Start free trial</button>
         </p>
       </div>
     </AuthLayout>
