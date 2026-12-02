@@ -483,3 +483,162 @@
   justify-content: center;
   color: var(--color-ocean);
 }
+
+/* ── Pool-first sign-up (Dec 2026) ─────────────────────────── */
+.stepCount {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  color: var(--gray-mid);
+}
+
+.stepBar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+
+.stepBarSeg {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-border-strong);
+}
+
+.stepBarSegOn { background: var(--water-mid); }
+
+.fieldBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fieldHint {
+  font-size: var(--text-body-sm);
+  color: var(--gray-mid);
+  line-height: var(--lh-body);
+}
+
+.chipGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.chip {
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--gray-dark);
+  background: var(--white);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: center;
+}
+
+.chip:hover { border-color: var(--water-mid); }
+.chip:focus-visible,
+.choiceRow:focus-visible { outline: 2px solid var(--water-mid); outline-offset: 2px; }
+
+.chipOn {
+  color: var(--water-deep);
+  background: var(--water-pale);
+  border-color: var(--water-mid);
+  font-weight: 700;
+}
+
+.rowStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.choiceRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-ui);
+  text-align: left;
+  background: var(--white);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.choiceRow:hover { border-color: var(--water-mid); }
+
+.choiceRowOn {
+  background: var(--water-pale);
+  border-color: var(--water-mid);
+}
+
+.choiceTitle {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--gray-dark);
+}
+
+.choiceHint {
+  font-size: var(--text-body-sm);
+  color: var(--gray-mid);
+}
+
+.calc { margin-top: var(--space-1); }
+
+.calcSummary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--water-deep);
+  cursor: pointer;
+}
+
+.calcRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.calcResult {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.calcResult .btnGhost { width: auto; padding: 0 var(--space-4); }
+
+/* Summary of the pool answers on the create-login step. */
+.poolSummary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--water-pale);
+  border-radius: var(--radius-md);
+}
+
+.poolSummaryTitle {
+  font-size: var(--text-body-sm);
+  font-weight: 700;
+  color: var(--water-deep);
+}
+
+.poolSummaryText {
+  font-size: 1rem;
+  color: var(--gray-dark);
+  line-height: var(--lh-body);
+}
