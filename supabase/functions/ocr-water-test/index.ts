@@ -333,6 +333,28 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     )
 
+    // ── 2b. Members and live trials only ─────────────────────
+    // Scans cost money. Once a trial has ended without payment the app shows
+    // the paywall, and the API must agree, as pool-chat already does.
+    if (user.is_anonymous !== true) {
+      const prof = await admin.from("user_profiles")
+        .select("is_premium, trial_ends_at")
+        .eq("id", user.id)
+        .maybeSingle()
+      if (prof.error) {
+        console.error("ocr profile lookup failed:", prof.error.message)
+        return jsonResponse({ error: "Internal error", code: "SERVER_ERROR" }, 500)
+      }
+      const trialOpen = prof.data?.trial_ends_at &&
+        new Date(prof.data.trial_ends_at).getTime() > Date.now()
+      if (!prof.data?.is_premium && !trialOpen) {
+        return jsonResponse({
+          error: "Your free trial has ended. Become a member to keep scanning.",
+          code: "NOT_ENTITLED",
+        }, 403)
+      }
+    }
+
     // ── 3. Validate input ─────────────────────────────────────
     const body = await req.json().catch(() => null)
     const imageBase64: unknown = body?.image_base64
