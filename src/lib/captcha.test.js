@@ -120,6 +120,7 @@ test('every Supabase sign-in style call sends a captcha token', () => {
       if (!/captchaToken/.test(window)) offenders.push(`${file}: ${m[0]}`)
     }
   }
-  assert.ok(found >= 6, `expected to find the six auth calls, found ${found}`)
+  // Five since Dec 2026: the scanner no longer starts anonymous guest sessions.
+  assert.ok(found >= 5, `expected to find the five auth calls, found ${found}`)
   assert.deepEqual(offenders, [])
 })
