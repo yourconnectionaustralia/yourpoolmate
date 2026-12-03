@@ -1473,6 +1473,11 @@ img, svg { display: block; max-width: 100%; }
 .save-problem-text { flex: 1 1 240px; }
 .save-problem-actions { display: flex; gap: 8px; }
 .save-problem-actions .btn { min-height: 44px; }
+
+/* Screens downloaded on demand (src/app/lazy). The wait uses a plain card;
+   the failure message reuses the banner above. */
+.screen-wait { display: flex; flex-direction: column; gap: 12px; }
+.save-problem.screen-wait-toast { background: var(--white); color: var(--gray-dark); border-color: var(--gray-line); }
 @media (max-width: 860px) {
   .save-problem { bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 12px); }
 }

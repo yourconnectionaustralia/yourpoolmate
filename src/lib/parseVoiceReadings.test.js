@@ -135,7 +135,7 @@ test('live Water Tests path wires speak, voice source, and the scanner', () => {
   const voice = readFileSync(new URL('../components/VoiceTestEntry.jsx', import.meta.url), 'utf8');
   const db = readFileSync(new URL('./db.js', import.meta.url), 'utf8');
 
-  assert.match(app, /import VoiceTestEntry from '\.\/components\/VoiceTestEntry\.jsx'/);
+  assert.match(app, /VoiceTestEntry = lazyScreen\(\(\) => import\('\.\.\/\.\.\/components\/VoiceTestEntry\.jsx'\)\)/);
   assert.match(app, /Speak results/);
   assert.match(app, /source: 'voice'/);
   assert.match(app, /<VoiceTestEntry/);

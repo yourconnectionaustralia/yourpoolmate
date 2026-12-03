@@ -197,6 +197,7 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 - `src/app/`: `pages/` (HealthScorePage, WaterTestsPage, ChemistryLogPage, SetupPage, SeasonalTipsPage, EquipmentPage, EquipmentForm), `nav/` (Sidebar, MobileNav, MobileMoreDrawer), `overlays/` (VolumeGateModal, HelpSheet), `screens/TrialExpiredScreen`, `checkout/Checkout.jsx` (in-app Stripe button and return note), `data/` (equipment lists, pool options and DEFAULT_POOL, seasonal tips), `icons.jsx`, `visuals.jsx` (LogoMark and the home-screen HealthScoreRing), `helpers.js`.
 - `src/components/` holds the larger screens and widgets. `components/HealthScoreRing.jsx` (used by ReportView) is a different component from the one in `src/app/visuals.jsx`.
 - Source-shape tests read App.jsx plus `src/app/**` through `src/testing/appSource.js`. Add new UI files under `src/app/` so those tests still see them.
+- Screens not needed to open the app load on demand: declare them in `src/app/lazy/screens.js` (and in its `ALL_SCREENS` list, which fetches them in the background) and show each inside `ScreenBoundary`. Don't also import one of those files directly, or it goes back into the first download. Home, Water Tests and sign-in stay in the first download.
 
 - Dose plan logic: `src/lib/plan.js` (order, amounts, swim call, chlorine aim by state/month, chlorinator estimate, LSI). Dose factors stay in `src/lib/dosing.js` only.
 - Shed / shopping list / costs logic: `src/lib/shed.js`. Stock left is always computed (bought − dose draws), never stored.

@@ -1,12 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import FeedbackOverlay from './FeedbackOverlay.jsx';
-import WaterTestScanner from './components/WaterTestScanner.jsx';
-import VoiceTestEntry from './components/VoiceTestEntry.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
-import GuestOnboarding from './components/GuestOnboarding.jsx';
 import AfterTestCard from './components/AfterTestCard.jsx';
 import { jobEventFor, jobsFor, notesForTest, saltShopItem, saltStatus } from './lib/jobsDone.js';
-import AppTour from './components/AppTour.jsx';
 import LoadingScreen from './components/LoadingScreen.jsx';
 import AppSkeleton from './components/AppSkeleton.jsx';
 import { useAuth } from './context/AuthContext.jsx';
@@ -14,27 +10,18 @@ import * as db from './lib/db.js';
 import { memberFormFromRow } from './lib/memberProfile.js';
 import { clearPendingPool, loadPendingPool, poolProfileFromAnswers } from './lib/pendingPool.js';
 import MemberProfileForm from './components/MemberProfileForm.jsx';
-import TestEditor, { PrintoutViewer } from './components/TestEditor.jsx';
-import ImportShopCsv, { AddPastChoice } from './components/ImportShopCsv.jsx';
 import { ReminderOffer, ReminderSettings } from './components/ReminderSettings.jsx';
 import AccountData from './components/AccountData.jsx';
-import ProblemFixer from './components/ProblemFixer.jsx';
 import { careDueNow, careEventFor, careList } from './lib/equipmentCare.js';
 import { prefsFromRow, wantsTestForm, withoutTestParam } from './lib/reminderPrefs.js';
 import { calculateScore, isSaltPool, saltRangeForEquipment } from './lib/healthScore.js';
 import { analyticsScreen, trackPageView, trackEvent } from './lib/analytics.js';
 import { cleanNav } from './lib/navSlots.js';
 import { chatContext } from './lib/chatContext.js';
-import AskMate from './components/AskMate.jsx';
-import NavEditor from './components/NavEditor.jsx';
 import { doseEventFor, retestPrompt } from './lib/doseLog.js';
 import { buildPlan, optionAmount, planContext } from './lib/plan.js';
 import { drawForDose, hasPrice, lowStock, planShortfall, productKeyForDose, shedWithStock } from './lib/shed.js';
-import PlanPage, { nextStep } from './components/PlanPage.jsx';
-import { passedFor, readPassed, setPassed, writePassed } from './lib/passedSteps.js';
-import ShedPage from './components/ShedPage.jsx';
-import ShopPage from './components/ShopPage.jsx';
-import CostsPage from './components/CostsPage.jsx';
+import { nextOpenStep as nextStep, passedFor, readPassed, setPassed, writePassed } from './lib/passedSteps.js';
 import { cleanPins, togglePin } from './components/HomeCards.jsx';
 import { supabase } from './lib/supabase.js';
 import { fetchCheckoutPricing, offerCopy } from './lib/stripeCheckout.js';
@@ -48,14 +35,17 @@ import { MobileNav } from './app/nav/MobileNav.jsx';
 import { Sidebar } from './app/nav/Sidebar.jsx';
 import { HelpSheet } from './app/overlays/HelpSheet.jsx';
 import { VolumeGateModal } from './app/overlays/VolumeGateModal.jsx';
-import { ChemistryLogPage } from './app/pages/ChemistryLogPage.jsx';
-import { EquipmentPage } from './app/pages/EquipmentPage.jsx';
 import { HealthScorePage } from './app/pages/HealthScorePage.jsx';
-import { SeasonalTipsPage } from './app/pages/SeasonalTipsPage.jsx';
-import { SetupPage } from './app/pages/SetupPage.jsx';
 import { WaterTestsPage, readDoseIds, writeDoseIds } from './app/pages/WaterTestsPage.jsx';
 import { TrialExpiredScreen } from './app/screens/TrialExpiredScreen.jsx';
 import { LogoMark } from './app/visuals.jsx';
+import { ScreenBoundary } from './app/lazy/ScreenBoundary.jsx';
+import {
+  AddPastChoice, AppTour, AskMate, ChemistryLogPage, CostsPage, EquipmentPage, GuestOnboarding,
+  ImportShopCsv, NavEditor, PlanPage, PrintoutViewer, ProblemFixer, SeasonalTipsPage, SetupPage,
+  ShedPage, ShopPage, TestEditor, VoiceTestEntry, WaterTestScanner, preloadScreens,
+} from './app/lazy/screens.js';
+import { whenIdle } from './lib/lazyScreen.js';
 
 export default function App() {
   const { user, session, loading, trialExpired, hasPoolProfile, setHasPoolProfile, recoveryMode, signOut } = useAuth();
@@ -206,6 +196,15 @@ export default function App() {
       setDataReady(true);
     }
   };
+
+  // Once the first screen is up, fetch the other screens in the background.
+  const appOpen = signedIn && dataReady && !(trialExpired && !isPremium);
+  useEffect(() => (appOpen ? whenIdle(preloadScreens) : undefined), [appOpen]);
+  // A new account sees the set-up sheet first, so fetch it without waiting.
+  // If this fails, opening the sheet tries again and reports it.
+  useEffect(() => {
+    if (hasPoolProfile === false) GuestOnboarding.preload().catch(() => {});
+  }, [hasPoolProfile]);
 
   useEffect(() => {
     if (!dataReady || !wantsTestLink.current) return;
@@ -770,6 +769,7 @@ export default function App() {
         />
 
         <main className="main-content">
+          <ScreenBoundary key={activeView}>
           {activeView === 'health' && (
             <HealthScorePage
               testData={testData}
@@ -992,6 +992,7 @@ export default function App() {
               />
             </div>
           )}
+          </ScreenBoundary>
         </main>
       </div>
 
@@ -1010,20 +1011,24 @@ export default function App() {
       )}
 
       {showScan && (
-        <WaterTestScanner
-          onClose={() => setShowScan(false)}
-          onComplete={handleScanComplete}
-          poolVolumeL={hasVolume(poolProfile) ? poolProfile.volumeL : null}
-          history={testHistory}
-          mode={scanMode}
-        />
+        <ScreenBoundary popup onClose={() => setShowScan(false)}>
+          <WaterTestScanner
+            onClose={() => setShowScan(false)}
+            onComplete={handleScanComplete}
+            poolVolumeL={hasVolume(poolProfile) ? poolProfile.volumeL : null}
+            history={testHistory}
+            mode={scanMode}
+          />
+        </ScreenBoundary>
       )}
 
       {showVoice && (
-        <VoiceTestEntry
-          onClose={() => setShowVoice(false)}
-          onComplete={handleVoiceComplete}
-        />
+        <ScreenBoundary popup onClose={() => setShowVoice(false)}>
+          <VoiceTestEntry
+            onClose={() => setShowVoice(false)}
+            onComplete={handleVoiceComplete}
+          />
+        </ScreenBoundary>
       )}
 
       {/* Volume gate — a test can't be saved without a pool volume (doses need it) */}
@@ -1064,7 +1069,9 @@ export default function App() {
         />
       )}
       {navEditorOpen && (
-        <NavEditor nav={navSlots} onSave={handleSaveNav} onClose={() => setNavEditorOpen(false)} />
+        <ScreenBoundary popup onClose={() => setNavEditorOpen(false)}>
+          <NavEditor nav={navSlots} onSave={handleSaveNav} onClose={() => setNavEditorOpen(false)} />
+        </ScreenBoundary>
       )}
 
       {/* Guest onboarding — auto-shows for signed-in users with no pool profile.
@@ -1073,29 +1080,33 @@ export default function App() {
           leave the user locked behind an unclosable sheet. It re-appears on the
           next app launch until a pool profile exists. */}
       {hasPoolProfile === false && !onboardingDismissed && !pendingPoolWaiting && (
-        <GuestOnboarding
-          onComplete={() => {
-            loadAll(user.id);
-            // Straight into the walkthrough — unless they've already had it.
-            let seen = false;
-            try { seen = localStorage.getItem(tourSeenKey) === '1'; } catch { /* private mode */ }
-            if (!seen) {
-              setActiveView('health');
-              setTourActive(true);
-            }
-          }}
-          onDismiss={() => setOnboardingDismissed(true)}
-        />
+        <ScreenBoundary popup onClose={() => setOnboardingDismissed(true)}>
+          <GuestOnboarding
+            onComplete={() => {
+              loadAll(user.id);
+              // Straight into the walkthrough — unless they've already had it.
+              let seen = false;
+              try { seen = localStorage.getItem(tourSeenKey) === '1'; } catch { /* private mode */ }
+              if (!seen) {
+                setActiveView('health');
+                setTourActive(true);
+              }
+            }}
+            onDismiss={() => setOnboardingDismissed(true)}
+          />
+        </ScreenBoundary>
       )}
 
       {/* Post-onboarding walkthrough — anchored popups over the real nav.
           Finishes on Equipment and hands off into the add-equipment form. */}
       {tourActive && (
-        <AppTour
-          onNavigate={handleTourNavigate}
-          onFinish={() => endTour({ addEquipment: true })}
-          onDismiss={() => endTour()}
-        />
+        <ScreenBoundary popup onClose={() => setTourActive(false)}>
+          <AppTour
+            onNavigate={handleTourNavigate}
+            onFinish={() => endTour({ addEquipment: true })}
+            onDismiss={() => endTour()}
+          />
+        </ScreenBoundary>
       )}
 
       {/* Save problem — a record that didn't reach the database */}
@@ -1119,34 +1130,42 @@ export default function App() {
       )}
 
       {editor && (
-        <TestEditor
-          mode={editor.mode}
-          test={editor.test}
-          saltPool={isSaltPool(poolProfile?.sanitiser)}
-          saltRange={saltRange}
-          auditTracked={testHistory.length === 0 || testHistory.some(t => t.auditTracked)}
-          onSave={editor.mode === 'edit' ? handleUpdateTest : handleAddPastTest}
-          onDelete={handleDeleteTest}
-          getPhotoUrl={db.printoutUrl}
-          onCancel={() => setEditor(null)}
-        />
+        <ScreenBoundary popup onClose={() => setEditor(null)}>
+          <TestEditor
+            mode={editor.mode}
+            test={editor.test}
+            saltPool={isSaltPool(poolProfile?.sanitiser)}
+            saltRange={saltRange}
+            auditTracked={testHistory.length === 0 || testHistory.some(t => t.auditTracked)}
+            onSave={editor.mode === 'edit' ? handleUpdateTest : handleAddPastTest}
+            onDelete={handleDeleteTest}
+            getPhotoUrl={db.printoutUrl}
+            onCancel={() => setEditor(null)}
+          />
+        </ScreenBoundary>
       )}
       {pastChoice && (
-        <AddPastChoice
-          onType={() => { setPastChoice(false); setEditor({ mode: 'add' }); }}
-          onImport={() => { setPastChoice(false); setImportOpen(true); }}
-          onCancel={() => setPastChoice(false)}
-        />
+        <ScreenBoundary popup onClose={() => setPastChoice(false)}>
+          <AddPastChoice
+            onType={() => { setPastChoice(false); setEditor({ mode: 'add' }); }}
+            onImport={() => { setPastChoice(false); setImportOpen(true); }}
+            onCancel={() => setPastChoice(false)}
+          />
+        </ScreenBoundary>
       )}
       {importOpen && (
-        <ImportShopCsv
-          existingTests={testHistory}
-          onImport={handleImportTests}
-          onClose={() => setImportOpen(false)}
-        />
+        <ScreenBoundary popup onClose={() => setImportOpen(false)}>
+          <ImportShopCsv
+            existingTests={testHistory}
+            onImport={handleImportTests}
+            onClose={() => setImportOpen(false)}
+          />
+        </ScreenBoundary>
       )}
       {photoViewer && (
-        <PrintoutViewer path={photoViewer} getUrl={db.printoutUrl} onClose={() => setPhotoViewer(null)} />
+        <ScreenBoundary popup onClose={() => setPhotoViewer(null)}>
+          <PrintoutViewer path={photoViewer} getUrl={db.printoutUrl} onClose={() => setPhotoViewer(null)} />
+        </ScreenBoundary>
       )}
 
       {/* Feedback panel. Opened from the desktop sidebar and the mobile More menu. */}

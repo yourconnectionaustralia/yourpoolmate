@@ -16,6 +16,10 @@
 //
 // Allowlist and once-only rules live in _shared/lifecycle-email.ts.
 // S1–S3 are not accepted.
+//
+// member_sweep also emails the owner once per new sign-up
+// (_shared/owner-signup-alert.js). The app calls it when a new member opens it
+// signed in. The timed sweeps have no part in that alert.
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { withCors } from "../_shared/cors.js"
@@ -23,6 +27,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import { isTemplateKey } from "../_shared/lifecycle-rules.js"
 import { deliverLifecycleEmail, sweepLifecycleEmails, sweepMemberEmails } from "../_shared/lifecycle-email.ts"
 import { handleUnsubscribe, recurringSweep } from "../_shared/recurring-email.ts"
+import { sendOwnerSignupAlert } from "../_shared/owner-signup-alert.js"
 
 const JSON_HEADERS = { "Content-Type": "application/json" }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -76,14 +81,22 @@ async function handleMemberSweep(req: Request, jwt: string): Promise<Response> {
   const who = await db.auth.getUser(jwt)
   const userId = who.data?.user?.id
   if (who.error || !userId) return memberJson({ error: "Unauthorized" }, 401)
+  let result: { status: string } | null = null
   try {
-    const result = await sweepMemberEmails(db, userId)
-    // Deliberately terse: the app does not need to know what was or wasn't sent.
-    return memberJson({ ok: result.status !== "failed" })
+    result = await sweepMemberEmails(db, userId)
   } catch (err) {
     console.error("member_sweep failed:", err)
-    return memberJson({ error: "Internal error", code: "SERVER_ERROR" }, 500)
   }
+  // After the member's own mail, and even if that failed. It never throws.
+  await sendOwnerSignupAlert({
+    db,
+    userId,
+    resendKey: Deno.env.get("RESEND_API_KEY") ?? "",
+    ownerEmail: Deno.env.get("OWNER_ALERT_EMAIL") ?? "",
+  })
+  if (!result) return memberJson({ error: "Internal error", code: "SERVER_ERROR" }, 500)
+  // Deliberately terse: the app does not need to know what was or wasn't sent.
+  return memberJson({ ok: result.status !== "failed" })
 }
 
 serve(withCors(async (req: Request) => {
