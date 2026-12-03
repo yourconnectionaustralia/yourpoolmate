@@ -21,6 +21,7 @@
 // is tried first, then DEFAULT_MODELS (Haiku: quick and cheap for chat).
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import { isBillingError } from "../_shared/ocr-readings.js"
 import {
@@ -36,7 +37,6 @@ import {
 } from "../_shared/chat-rules.js"
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
@@ -107,7 +107,7 @@ function providerError(status: number, errText: string): Response {
   return jsonResponse({ error: "That didn't go through. Please try again.", code: "CHAT_UPSTREAM_ERROR" }, 502)
 }
 
-serve(async (req) => {
+serve(withCors(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS })
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed", code: "METHOD_NOT_ALLOWED" }, 405)
 
@@ -293,4 +293,4 @@ serve(async (req) => {
     console.error("pool-chat error:", err)
     return jsonResponse({ error: "That didn't go through. Please try again.", code: "SERVER_ERROR" }, 500)
   }
-})
+}, () => Deno.env.get("ALLOWED_ORIGINS") ?? ""))

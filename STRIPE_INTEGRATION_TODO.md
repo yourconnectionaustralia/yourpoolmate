@@ -28,7 +28,7 @@ These come from Checkout Studio and are already set.
 | billing_address_collection | `auto` |
 | phone_number_collection.enabled | `false` |
 | automatic_tax.enabled | `false` |
-| allow_promotion_codes | `true` |
+| allow_promotion_codes | `false` (no free or discounted codes, Dec 2026) |
 | payment_method_collection | `always` (subscription mode only) |
 | submit_type | `pay` (payment mode only, because Stripe rejects it on subscriptions) |
 | integration_identifier | `hosted_web_0001` |
@@ -65,8 +65,18 @@ No publishable key is needed. The app only redirects to the Stripe-hosted URL.
 
 Stripe Dashboard → Developers → Webhooks: add an endpoint pointing at the
 `stripe-webhook` function URL with these events: `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
 `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`,
-`invoice.payment_failed`.
+`invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`.
+
+Stripe Dashboard → Settings → Billing → Customer portal (live mode): turn on
+"Cancel subscriptions" with "At end of billing period", and "Update payment
+methods". Save. The app's "Cancel or change my yearly plan" button (Profile →
+Your data) opens this portal through `stripe-checkout` (`manage_subscription`).
+
+Policy (3 Dec 2026): no change-of-mind refunds; yearly plan cancels any time
+and runs to the end of the paid year; a full refund or chargeback removes paid
+access; a $0 checkout never grants access.
 
 Then run the **Deploy Supabase** workflow manually. It deploys both functions and applies migration 014.
 

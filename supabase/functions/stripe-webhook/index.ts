@@ -145,8 +145,10 @@ serve(async (req) => {
         const s = event.data.object
         // A delayed payment method (bank debit, say) sends "completed" before the money
         // arrives. Wait for async_payment_succeeded instead of granting access early.
-        if (!["paid", "no_payment_required"].includes(s.payment_status)) {
-          console.log(`Checkout ${s.id} not paid yet (${s.payment_status}); waiting for async_payment_succeeded`)
+        // "no_payment_required" (a $0 checkout) never grants access: no free codes
+        // (decided 3 Dec 2026). Promotion codes are also switched off at checkout.
+        if (s.payment_status !== "paid") {
+          console.log(`Checkout ${s.id} not granted (${s.payment_status}); only paid checkouts grant access`)
           break
         }
         const userId: string | undefined = s.metadata?.user_id ?? s.client_reference_id
@@ -254,6 +256,51 @@ serve(async (req) => {
         const { error } = await db.from("user_profiles")
           .update({ subscription_status: "past_due" }).eq("id", userId)
         if (error) throw error
+        break
+      }
+
+      // ── Delayed payment never arrived — nothing was granted, just record it ──
+      case "checkout.session.async_payment_failed": {
+        const s = event.data.object
+        console.log(`Checkout ${s.id} delayed payment failed; no access was granted`)
+        break
+      }
+
+      // ── Full refund or a chargeback — take paid access away ──
+      // There are no change-of-mind refunds (decided 3 Dec 2026), so a refund
+      // only happens when we choose to give one (Australian Consumer Law, say).
+      // A partial refund keeps access. A chargeback removes it straight away.
+      // plan is cleared too, so a refunded founding place frees up and
+      // isLifetime() no longer protects the account.
+      case "charge.refunded":
+      case "charge.dispute.created": {
+        const obj = event.data.object
+        const isDispute = event.type === "charge.dispute.created"
+        if (!isDispute && !(obj.refunded === true || (obj.amount_refunded ?? 0) >= (obj.amount ?? Infinity))) {
+          console.log(`Charge ${obj.id} partly refunded; access kept`)
+          break
+        }
+        let customerId: string | undefined = obj.customer
+        if (!customerId && isDispute && typeof obj.charge === "string") {
+          // A dispute names the charge, not the customer. Look it up.
+          const key = Deno.env.get("STRIPE_SECRET_KEY")
+          if (key) {
+            const r = await fetch(`https://api.stripe.com/v1/charges/${encodeURIComponent(obj.charge)}`, {
+              headers: { "Authorization": `Bearer ${key}` },
+            })
+            if (!r.ok) throw new Error(`charge lookup failed: ${r.status}`)
+            customerId = (await r.json())?.customer ?? undefined
+          }
+        }
+        const userId = await resolveUserId(db, obj.metadata?.user_id, customerId)
+        if (!userId) { console.warn(`${event.type}: user unresolved for ${obj.id}`); break }
+        const { error } = await db.from("user_profiles").update({
+          is_premium: false,
+          plan: null,
+          subscription_status: isDispute ? "disputed" : "refunded",
+        }).eq("id", userId)
+        if (error) throw error
+        console.log(`${event.type}: premium removed for ${userId}`)
         break
       }
 

@@ -171,6 +171,7 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 
 - Cloudflare Pages auto-deploys the frontend on every push to `main`.
 - `.github/workflows/supabase-deploy.yml`: edge functions redeploy on push to `main` when `supabase/**` changes. **Migrations never run on push**: James runs them from the workflow's manual "Run workflow" button.
+- Edge functions answer CORS only for our own sites (`supabase/functions/_shared/cors.js`). Add a preview or localhost origin with the `ALLOWED_ORIGINS` edge function secret (comma-separated). The app CSP in `public/_headers` is enforced (Dec 2026).
 - Secrets are set in Supabase (edge function secrets), Cloudflare Pages (`VITE_*`) and GitHub Actions secrets. Never put keys in the repo or in project or chat files.
 
 ---

@@ -24,6 +24,11 @@
 //     → { plan, price_aud, interval, founding, is_premium, trial_ends_at }
 //       Drives the paywall screen copy before the user commits.
 //
+//   { "action": "manage_subscription", "returnUrl"? }
+//     → { url }  — Stripe customer portal for a yearly member, where they can
+//                  cancel (access runs to the end of the paid year) or update
+//                  their card. Needs the portal set up in the Stripe Dashboard.
+//
 //   { "action": "create_session", "successUrl"?, "cancelUrl"? }
 //     → { url }  — Stripe-hosted Checkout URL. The app redirects the browser
 //                  there (window.location = url). On success Stripe returns to
@@ -48,11 +53,11 @@
 //                                (default https://app.yourpoolmate.com.au)
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import { foundingOpen } from "../_shared/founding.js"
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
@@ -106,7 +111,7 @@ function readCatalogPriceId(envName: string): { ok: true; priceId: string | null
   return { ok: true, priceId }
 }
 
-serve(async (req) => {
+serve(withCors(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS })
   if (req.method !== "POST") {
     return jsonResponse({ error: "Method not allowed", code: "METHOD_NOT_ALLOWED" }, 405)
@@ -174,6 +179,29 @@ serve(async (req) => {
       })
     }
 
+    if (action === "manage_subscription") {
+      if (profile.plan !== "annual" || !profile.stripe_customer_id) {
+        return jsonResponse({ error: "No yearly plan to manage", code: "NO_SUBSCRIPTION" }, 409)
+      }
+      const key = Deno.env.get("STRIPE_SECRET_KEY")
+      if (!key) return jsonResponse({ error: "Payments not configured", code: "NOT_CONFIGURED" }, 503)
+      const appUrl = Deno.env.get("APP_URL") ?? DEFAULT_APP_URL
+      const rawReturn = typeof body?.returnUrl === "string" ? body.returnUrl : ""
+      let returnUrl = appUrl
+      try { if (new URL(rawReturn).origin === new URL(appUrl).origin) returnUrl = rawReturn } catch { /* keep appUrl */ }
+      const r = await fetch("https://api.stripe.com/v1/billing_portal/sessions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: form({ customer: profile.stripe_customer_id, return_url: returnUrl }),
+      })
+      const portal = await r.json()
+      if (!r.ok) {
+        console.error("Stripe portal error:", portal?.error?.message ?? portal)
+        return jsonResponse({ error: "Could not open billing", code: "STRIPE_ERROR" }, 502)
+      }
+      return jsonResponse({ url: portal.url })
+    }
+
     if (action !== "create_session") {
       return jsonResponse({ error: "Unknown action", code: "BAD_ACTION" }, 400)
     }
@@ -220,7 +248,9 @@ serve(async (req) => {
       "billing_address_collection": "auto",
       "phone_number_collection[enabled]": "false",
       "automatic_tax[enabled]": "false",
-      "allow_promotion_codes": "true",
+      // No promotion codes: no free or discounted memberships (decided 3 Dec 2026).
+      // The webhook also refuses any $0 checkout.
+      "allow_promotion_codes": "false",
       "integration_identifier": "hosted_web_0001",
       "origin_context": "web",
       "branding_settings[background_color]": "#ffffff",
@@ -289,4 +319,4 @@ serve(async (req) => {
     console.error("stripe-checkout unhandled error:", err)
     return jsonResponse({ error: "Internal error", code: "SERVER_ERROR" }, 500)
   }
-})
+}, () => Deno.env.get("ALLOWED_ORIGINS") ?? ""))
