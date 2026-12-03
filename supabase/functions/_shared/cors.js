@@ -11,14 +11,14 @@
 //
 // Extra origins (a Cloudflare preview URL, localhost while developing) go in
 // the ALLOWED_ORIGINS edge function secret, comma-separated, exact origins:
-//   https://abc123.poolconnection-app.pages.dev,http://localhost:5173
+//   https://abc123.app-yourpoolmate.pages.dev,http://localhost:5173
 
 export const DEFAULT_ORIGINS = [
   "https://app.yourpoolmate.com.au",
   "https://yourpoolmate.com.au",
   "https://www.yourpoolmate.com.au",
-  "https://poolconnection-app.pages.dev",
-  "https://poolconnection.pages.dev",
+  "https://app-yourpoolmate.pages.dev",
+  "https://yourpoolmate.pages.dev",
 ]
 
 export const CORS_BASE = {
