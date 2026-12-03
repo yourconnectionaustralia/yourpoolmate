@@ -102,6 +102,14 @@ async function resolveUserId(
   return data?.id ?? null
 }
 
+// A founding lifetime payment is for life. Subscription events (an annual plan
+// bought before, or cancelled after) must never take that access away.
+async function isLifetime(db: ReturnType<typeof admin>, userId: string): Promise<boolean> {
+  const { data, error } = await db.from("user_profiles").select("plan").eq("id", userId).maybeSingle()
+  if (error) throw error
+  return data?.plan === "founding_lifetime"
+}
+
 serve(async (req) => {
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405 })
@@ -177,9 +185,11 @@ serve(async (req) => {
         if (!userId) { console.warn("subscription.updated: user unresolved"); break }
 
         // active/trialing → keep premium; anything else → revoke access.
+        // A founding lifetime member keeps premium whatever an old subscription does.
         const active = sub.status === "active" || sub.status === "trialing"
+        const lifetime = await isLifetime(db, userId)
         const { error } = await db.from("user_profiles").update({
-          is_premium: active,
+          is_premium: active || lifetime,
           subscription_status: sub.status,
           stripe_subscription_id: sub.id,
           current_period_end: sub.current_period_end
@@ -187,7 +197,7 @@ serve(async (req) => {
             : null,
         }).eq("id", userId)
         if (error) throw error
-        console.log(`Subscription ${sub.id} → ${sub.status} (premium=${active}) for ${userId}`)
+        console.log(`Subscription ${sub.id} → ${sub.status} (premium=${active || lifetime}) for ${userId}`)
         break
       }
 
@@ -196,12 +206,13 @@ serve(async (req) => {
         const sub = event.data.object
         const userId = await resolveUserId(db, sub.metadata?.user_id, sub.customer)
         if (!userId) { console.warn("subscription.deleted: user unresolved"); break }
+        const lifetime = await isLifetime(db, userId)
         const { error } = await db.from("user_profiles").update({
-          is_premium: false,
+          is_premium: lifetime,
           subscription_status: "canceled",
         }).eq("id", userId)
         if (error) throw error
-        console.log(`Revoked premium (sub deleted) for ${userId}`)
+        console.log(`Sub deleted for ${userId} (lifetime=${lifetime})`)
         break
       }
 

@@ -124,6 +124,11 @@ serve(async (req) => {
     )
     const { data: { user } } = await userClient.auth.getUser()
     if (!user) return jsonResponse({ error: "Unauthorised", code: "INVALID_TOKEN" }, 401)
+    // A guest session has no email, so a payment would sit on an account the
+    // owner can't sign back into. Membership needs a real account.
+    if (user.is_anonymous) {
+      return jsonResponse({ error: "Create a free account first.", code: "ACCOUNT_REQUIRED" }, 403)
+    }
 
     // ── 2. Read the user's plan eligibility (service role) ──────────
     const admin = createClient(
@@ -256,7 +261,9 @@ serve(async (req) => {
 
     if (tier.mode === "subscription") {
       params["payment_method_collection"] = "always"
-      params["line_items[0][price_data][recurring][interval]"] = tier.interval!
+      // The interval is already on the price: the catalog Price carries it, and
+      // the inline price_data branch above sets it. Setting price_data here too
+      // would send both price and price_data, which Stripe rejects.
       // Copy the user id onto the subscription so lifecycle events
       // (renewals, cancellations) can be mapped back to the account.
       params["subscription_data[metadata][user_id]"] = user.id

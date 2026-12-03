@@ -148,7 +148,7 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 | Feature | Status |
 |---------|--------|
 | Six-step guest onboarding modal | ✅ Built |
-| OCR water test scanner — edge function (`ocr-water-test`) | ✅ Built (June 2026) — scanner UI in app NOT yet built |
+| OCR water test scanner — edge function (`ocr-water-test`) + in-app scanner (`WaterTestScanner.jsx`: printouts, test strips, receipts) | ✅ Built. Members and live trials only (checked server-side, Dec 2026) |
 | Pool Health Score ring gauge | ✅ Built |
 | Smart insight cards | ✅ Built |
 | Seasonal task checklist | ✅ Built |
@@ -161,8 +161,9 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 | Ask Mate (Oct 2026): in-app AI chat, `pool-chat` Edge Function + migration 022. 5 chats/month × 10 questions each (secrets `CHAT_SESSIONS_PER_MONTH`, `CHAT_QUESTIONS_PER_SESSION`; model `CHAT_MODEL`, default claude-haiku-5-5). Owner-chosen bottom bar (3 slots, Test fixed middle, More fixed right), saved in `user_profiles.app_prefs.nav` | ✅ Built |
 | v3 (Oct 2026): Plan tab, safe-to-swim call, one-tap next dose, My Shed, receipt scan, shopping list, Costs, share-a-report link, pinned shortcuts, pump/chlorinator settings | ✅ Built — ported from the staging Worker into the live stack. Needs migration 021 applied (Deploy Supabase → Run workflow). See `docs/V3_RELEASE.md` |
 
-**Highest-priority unwired item:**
-The guest onboarding trigger exists but is **not wired into the app flow**. New guests with no pool profile should automatically see the onboarding modal. This is the single highest-conversion-impact fix before launch.
+**Guest onboarding trigger:** wired. `App.jsx` shows `GuestOnboarding` to any signed-in user with no pool profile, then hands off to the app tour.
+
+**Pool-first sign-up (Dec 2026):** "Start free trial" now asks pool basics BEFORE the login: size/type/shape, chlorination type, surface + cover (`src/components/PoolFirstSetup.jsx`, no equipment). Answers wait in localStorage (`src/lib/pendingPool.js`, 14-day expiry) and `App.jsx` saves them as the pool profile on first sign-in, then starts the tour. `GuestOnboarding` is now only the fallback (e.g. email confirmed on another device, or save failed).
 
 ---
 
@@ -176,7 +177,7 @@ The guest onboarding trigger exists but is **not wired into the app flow**. New 
 
 ## WHAT IS NOT YET DONE (current priorities in order)
 
-1. **Wire guest onboarding trigger** — auto-display modal for new users with no pool profile
+1. ~~Wire guest onboarding trigger~~ — done (see above)
 2. **Update all branding from PoolConnection → Your Pool Mate** — name, domains, Supabase Site URL, Stripe account name, GitHub repo description
 3. **Register yourpoolmate.com.au + .app + .com** — via VentraIP (Australian-owned registrar)
 4. **Register ASIC business name "Your Pool Mate"** — abr.gov.au

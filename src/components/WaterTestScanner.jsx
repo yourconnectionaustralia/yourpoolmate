@@ -25,7 +25,6 @@ import { compressImage } from '../lib/imageCompress.js';
 import { SCAN_FIELDS, blankValues, conflictMessage, daysOld, duplicateTest, hasReadings, mergeMeta, mergeScans, volumeNotice } from '../lib/scanMerge.js';
 import { STRIP_CAVEAT, STRIP_NOT_READY, STRIP_TIPS, isStripReply, stripConfidenceTag, stripDateText, stripFailure, stripReview } from '../lib/stripScan.js';
 import { isoFromDateInput, toDateInput } from '../lib/testFields.js';
-import { getCaptchaToken } from '../lib/captcha.js';
 import PoolLookQuestion from './PoolLookQuestion.jsx';
 import PoolStateQuestions from './PoolStateQuestions.jsx';
 
@@ -43,16 +42,13 @@ const CameraIcon = (
   </svg>
 );
 
-// Make sure we have a session the Edge Function will accept.
+// The scanner only runs inside the signed-in app, so a session should always
+// be there. If it has lapsed, ask the owner to sign in again rather than
+// quietly starting an anonymous guest session.
 async function ensureSession() {
   const { data: { session } } = await supabase.auth.getSession();
   if (session) return session;
-  const captchaToken = await getCaptchaToken();
-  const { data, error } = await supabase.auth.signInAnonymously({ options: { captchaToken } });
-  if (error || !data?.session) {
-    throw new Error('Couldn\'t start a secure session. Check your connection and try again.');
-  }
-  return data.session;
+  throw new Error('You\'ve been signed out. Please sign in again to scan.');
 }
 
 const MAX_PHOTOS = 4;
