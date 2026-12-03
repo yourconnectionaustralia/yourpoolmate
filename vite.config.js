@@ -9,4 +9,16 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        // React and Supabase change far less often than the app. In their own
+        // files, a phone keeps them across most releases.
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react'
+          if (/node_modules\/(@supabase|iceberg-js|tslib)\//.test(id)) return 'supabase'
+        },
+      },
+    },
+  },
 })
