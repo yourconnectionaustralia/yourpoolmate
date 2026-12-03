@@ -6,6 +6,38 @@
 // create_session returns a Stripe-hosted URL; the app navigates there.
 
 const CHECKOUT_HOST = 'checkout.stripe.com'
+const PORTAL_HOST = 'billing.stripe.com'
+
+export function isStripePortalUrl(url) {
+  if (typeof url !== 'string' || !url) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' && parsed.hostname === PORTAL_HOST
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Open the Stripe customer portal for a yearly member (cancel or change card).
+ * Returns the portal URL; the caller navigates there.
+ */
+export async function createPortalSession(client, { returnUrl } = {}) {
+  const body = { action: 'manage_subscription' }
+  if (typeof returnUrl === 'string' && returnUrl) body.returnUrl = returnUrl
+  const { data, error } = await client.functions.invoke('stripe-checkout', { body })
+  const detail = error ? await readInvokeError(error) : data?.error ? data : null
+  if (detail || !isStripePortalUrl(data?.url)) {
+    const err = new Error(
+      detail?.code === 'NO_SUBSCRIPTION'
+        ? "We couldn't find a yearly plan on your account. Email hello@yourpoolmate.com.au and we'll sort it."
+        : "Couldn't open billing just now. Check your connection and try again.",
+    )
+    err.code = detail?.code || 'PORTAL_FAILED'
+    throw err
+  }
+  return data.url
+}
 
 export function isStripeCheckoutUrl(url) {
   if (typeof url !== 'string' || !url) return false

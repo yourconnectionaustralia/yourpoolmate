@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { createPortalSession } from '../lib/stripeCheckout.js';
 import {
   buildMyData, deleteErrorMessage, isDeleteConfirmed, myDataBlob, myDataFileName,
 } from '../lib/myData.js';
@@ -19,7 +20,7 @@ function saveBlob(blob, filename) {
 }
 
 export default function AccountData({ email, isPremium, plan, loadMyData, deleteAccount }) {
-  const [busy, setBusy] = useState('');       // '' | 'download' | 'delete'
+  const [busy, setBusy] = useState('');       // '' | 'download' | 'delete' | 'billing'
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -55,6 +56,19 @@ export default function AccountData({ email, isPremium, plan, loadMyData, delete
   };
 
   const lifetime = isPremium && plan !== 'annual';
+  const yearly = isPremium && plan === 'annual';
+
+  const manageBilling = async () => {
+    setBusy('billing'); setProblem(''); setNote('');
+    try {
+      const url = await createPortalSession(supabase, { returnUrl: window.location.origin });
+      window.location.assign(url);
+    } catch (err) {
+      console.error('Billing portal failed:', err);
+      setProblem(err.message);
+      setBusy('');
+    }
+  };
 
   return (
     <div className="card-section account-data" style={{ marginTop: 16 }}>
@@ -71,6 +85,20 @@ export default function AccountData({ email, isPremium, plan, loadMyData, delete
       <div aria-live="polite">
         {note && <p className="reminder-ok">{note}</p>}
       </div>
+
+      {yearly && (
+        <>
+          <hr className="account-data-rule" />
+          <p className="record-export-body">
+            Your yearly plan renews each year. Cancel any time: you keep access until the end of the year you've paid for, with no further charges.
+          </p>
+          <div className="record-export-actions">
+            <button className="btn btn-ghost btn-sm" onClick={manageBilling} disabled={busy !== ''}>
+              {busy === 'billing' ? 'Opening billing…' : 'Cancel or change my yearly plan'}
+            </button>
+          </div>
+        </>
+      )}
 
       <hr className="account-data-rule" />
 
@@ -92,7 +120,7 @@ export default function AccountData({ email, isPremium, plan, loadMyData, delete
             {isPremium && (
               <li>
                 {lifetime
-                  ? 'Your lifetime membership ends with the account and is not refunded here. Email us first if you have a question about that.'
+                  ? 'Your lifetime membership ends with the account and is not refunded. Email us first if you have a question about that.'
                   : 'Your yearly subscription is cancelled straight away, with no further charges.'}
               </li>
             )}

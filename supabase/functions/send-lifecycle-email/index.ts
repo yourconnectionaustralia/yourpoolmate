@@ -18,6 +18,7 @@
 // S1–S3 are not accepted.
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import { isTemplateKey } from "../_shared/lifecycle-rules.js"
 import { deliverLifecycleEmail, sweepLifecycleEmails, sweepMemberEmails } from "../_shared/lifecycle-email.ts"
@@ -33,7 +34,6 @@ function json(body: unknown, status = 200): Response {
 // Only the member-triggered call comes from a browser. The CORS headers sit on
 // that path alone; the cron and unsubscribe paths are unchanged.
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
@@ -86,7 +86,7 @@ async function handleMemberSweep(req: Request, jwt: string): Promise<Response> {
   }
 }
 
-serve(async (req) => {
+serve(withCors(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS })
   // Unsubscribe links come from members' inboxes, so no bearer secret. The
   // HMAC-signed token in ?u= is checked inside handleUnsubscribe.
@@ -187,4 +187,4 @@ serve(async (req) => {
     console.error("send-lifecycle-email failed:", err)
     return json({ error: "Internal error", code: "SERVER_ERROR" }, 500)
   }
-})
+}, () => Deno.env.get("ALLOWED_ORIGINS") ?? ""))

@@ -11,10 +11,10 @@
 //   - Removed dead "neutral 50" branch (nulls were already skipped).
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
@@ -137,7 +137,7 @@ export function calculateScore(
   return Math.round(total / weightSum)
 }
 
-serve(async (req) => {
+serve(withCors(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: CORS_HEADERS })
   }
@@ -182,4 +182,4 @@ serve(async (req) => {
       { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     )
   }
-})
+}, () => Deno.env.get("ALLOWED_ORIGINS") ?? ""))

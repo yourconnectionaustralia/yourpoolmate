@@ -443,8 +443,8 @@ function renderL5(name, founding, trialEndsAt, testCount) {
     ? `Your free trial ends on <strong style="color:${DEPTH};">${esc(ends)}</strong>.`
     : "Your free trial ends in a few days."
   const offer = founding
-    ? { label: "Founding member", price: "$79", terms: "once, lifetime access", note: "Held for you as one of the first 300 to sign up. 30-day refund. After the first 300 it's $49/year." }
-    : { label: "Yearly", price: "$49", terms: "per year", note: "That's $49/year, billed once a year. Payments are handled securely by Stripe." }
+    ? { label: "Founding member", price: "$79", terms: "once, lifetime access", note: "Held for you as one of the first 300 to sign up. After the first 300 it's $49/year." }
+    : { label: "Yearly", price: "$49", terms: "per year", note: "That's $49/year, billed once a year. Cancel any time. Payments are handled securely by Stripe." }
   const how = "Join any time from Profile in the app, or wait and the app will show you how when your trial ends. It takes about a minute, and you pay securely through Stripe."
   const kept = count && testCount > 0 ? `your ${count}, each with its date, ${testCount === 1 ? "stays" : "stay"} saved` : "your test history stays saved"
   const safe = `We never took a card for the trial, so nothing gets charged automatically. If you don't join, your access pauses, but ${kept}, ready if you come back.`

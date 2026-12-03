@@ -163,11 +163,21 @@ test("Ask Mate keeps guests out and claims each new chat atomically", () => {
   assert.match(src, /admin\.rpc\("claim_chat_session"/)
 })
 
-test("the checkout webhook waits for delayed payments and accepts any v1 signature", () => {
+test("the checkout webhook waits for delayed payments, never grants a $0 checkout, and accepts any v1 signature", () => {
   const src = readFileSync(new URL("../stripe-webhook/index.ts", import.meta.url), "utf8")
   assert.match(src, /checkout\.session\.async_payment_succeeded/)
-  assert.match(src, /\["paid", "no_payment_required"\]\.includes\(s\.payment_status\)/)
+  assert.match(src, /if \(s\.payment_status !== "paid"\)/)
+  assert.doesNotMatch(src, /"no_payment_required"\]/)
   assert.match(src, /v1s\.push/)
+})
+
+test("a full refund or a chargeback removes paid access, and checkout takes no promo codes", () => {
+  const src = readFileSync(new URL("../stripe-webhook/index.ts", import.meta.url), "utf8")
+  assert.match(src, /case "charge\.refunded":/)
+  assert.match(src, /case "charge\.dispute\.created":/)
+  assert.match(src, /is_premium: false,\s*plan: null,/)
+  const checkout = readFileSync(new URL("../stripe-checkout/index.ts", import.meta.url), "utf8")
+  assert.match(checkout, /"allow_promotion_codes": "false"/)
 })
 
 test("the checkout return URL is checked by origin, not by prefix", () => {

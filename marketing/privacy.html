@@ -35,7 +35,7 @@
 <section class="band">
   <div class="inner">
     <ol class="crumbs"><li><a href="/">Home</a></li><li aria-current="page">Privacy</li></ol>
-    <span class="eyebrow-chip">Last updated: October 2026</span>
+    <span class="eyebrow-chip">Last updated: 3 December 2026</span>
     <h1>Privacy Policy</h1>
     <p class="lede">Your Pool Mate (“we”, “us”) is an Australian-operated service. This policy explains what personal information we collect, why, and how we handle it, consistent with the Privacy Act 1988 (Cth) and the Australian Privacy Principles.</p>
   </div>
@@ -50,7 +50,8 @@
         <li><a href="#use">How we use it</a></li>
         <li><a href="#share">Report links you share</a></li>
         <li><a href="#dont">What we don't do</a></li>
-        <li><a href="#where">Where your data lives</a></li>
+        <li><a href="#where">Where your data lives and who handles it</a></li>
+        <li><a href="#keep">How long we keep it</a></li>
         <li><a href="#access">Access, correction and deletion</a></li>
         <li><a href="#cookies">Cookies and analytics</a></li>
         <li><a href="#emails">Emails</a></li>
@@ -65,6 +66,8 @@
         <li>Your pool data is yours. Only your account can see it.</li>
         <li>We never sell your information or share it with pool shops for marketing.</li>
         <li>No ads in the app.</li>
+        <li>Your data is stored in Sydney. A few of our providers work from overseas, and they're named below.</li>
+        <li>An AI service (Anthropic's Claude) reads the photos you scan and answers Ask Mate. Under Anthropic's current business terms it doesn't train on them.</li>
         <li>Download everything, or delete your account, from Profile at any time.</li>
         <li>Card details go to Stripe. We never see them.</li>
       </ul>
@@ -74,12 +77,16 @@
     <section class="sect" id="collect" aria-labelledby="collect-h">
       <h2 id="collect-h">What we collect</h2>
       <ul>
-        <li><strong>Account details</strong> — your email address and authentication credentials, managed by our authentication provider (Supabase).</li>
-        <li><strong>Member details you choose to add</strong> — your name, street address, suburb and postcode, if you enter them on your Profile. We use your postcode to understand where members are, to set typical conditions for your state in the app and, in future, to show pool shops near you.</li>
-        <li><strong>Pool and water data</strong> — pool characteristics you enter (volume, equipment, sanitiser type, pump and chlorinator settings), water test readings you log or scan, the doses you mark as added, and photos of water test results you choose to upload.</li>
-        <li><strong>Chemicals and spending you record</strong> — products you add to My Shed, any prices you choose to type in, and your shopping list.</li>
-        <li><strong>Payment information</strong> — payments are processed by Stripe. We never see or store your card number; we store only a payment reference and your purchase status.</li>
-        <li><strong>Feedback</strong> — anything you submit through the in-app feedback widget.</li>
+        <li><strong>Account details:</strong> your email address and sign-in details, managed by our authentication provider (Supabase).</li>
+        <li><strong>Member details you choose to add:</strong> your name, street address, suburb and postcode, if you enter them on your Profile. We use your postcode to understand where members are, to set typical conditions for your state in the app and, in future, to show pool shops near you.</li>
+        <li><strong>Pool and water data:</strong> pool characteristics you enter (volume, equipment, sanitiser type, pump and chlorinator settings), water test readings you type, scan or say aloud, how the pool looked, the water level and whether the cover was on, the doses you mark as added, notes of jobs you did, and photos of water test results you choose to keep.</li>
+        <li><strong>Edit trail:</strong> if you change a saved water test, we keep the readings as first saved and the time of the change, so your record shows what was originally entered.</li>
+        <li><strong>Chemicals and spending you record:</strong> products you add to My Shed, any prices you choose to type in, and your shopping list.</li>
+        <li><strong>Ask Mate chats:</strong> the questions you ask and the answers you get, saved in your account so you can read them again.</li>
+        <li><strong>Payment information:</strong> payments are processed by Stripe. We never see or store your card number; we store only a payment reference and your purchase status.</li>
+        <li><strong>Feedback:</strong> anything you submit through the in-app feedback widget.</li>
+        <li><strong>Scan records:</strong> each time a photo is scanned we note when, for which account, and a scrambled form of your network address (a salted hash, which we can't turn back into the address). We use it only to limit misuse and keep scanning fair.</li>
+        <li><strong>Technical details:</strong> your IP address and browser details reach our hosting and analytics providers when you use the website or app.</li>
       </ul>
     </section>
 
@@ -87,11 +94,15 @@
       <h2 id="use-h">How we use it</h2>
       <ul>
         <li>To provide the service: calculating your Pool Health Score, dosing guidance, and keeping your water test history.</li>
-        <li>To read water test photos you submit: images are sent to an AI vision service (Anthropic Claude) solely to extract the readings, and the readings are stored against your account. Unless you untick &ldquo;Keep this photo&rdquo;, the photo is also kept in private storage in your account as proof of the result. Only you can open it, and you can remove it at any time.</li>
-        <li>To read receipts you photograph in My Shed: the image is sent to the same AI vision service (Anthropic Claude) only to find the product lines. The receipt photo is not stored, and nothing is added to your shed until you check and confirm the lines.</li>
+        <li>To read water test photos you submit: images are sent to an AI vision service (Anthropic's Claude) solely to extract the readings, and the readings are stored against your account. Unless you untick &ldquo;Keep this photo&rdquo;, the photo is also kept in private storage in your account as proof of the result. Only you can open it, and you can remove it at any time.</li>
+        <li>To read receipts you photograph in My Shed: the image is sent to the same AI vision service (Anthropic's Claude) only to find the product lines. The receipt photo is not stored, and nothing is added to your shed until you check and confirm the lines.</li>
+        <li>To answer Ask Mate, our pool assistant for members: your question, the recent conversation and details of your pool from the app (such as its size and type, your latest readings and the current plan) are sent to Anthropic's Claude so the answer fits your pool. Your chats are kept in your account, and other members can't see them.</li>
+        <li>To enter readings by voice: your browser's own speech recognition turns your words into text, and its maker handles the audio under its own policy (for example Google for Chrome). We never receive the audio. Only the numbers you confirm are saved.</li>
+        <li>To keep the service safe: we use a bot check (Cloudflare Turnstile) when you sign up or sign in, and the scan records above to limit misuse.</li>
         <li>To operate your account, trial, and purchases.</li>
         <li>To improve the product, using aggregated and de-identified data only.</li>
       </ul>
+      <p>Anthropic's published policy for its business customers is that it doesn't train its models on this data and deletes it automatically within 30 days, with limited exceptions such as safety enforcement and legal requirements. We rely on that, and Anthropic can change it.</p>
     </section>
 
     <section class="sect" id="share" aria-labelledby="share-h">
@@ -103,24 +114,43 @@
       <h2 id="dont-h">What we don't do</h2>
       <ul>
         <li>We don't sell your personal information.</li>
-        <li>We don't share your individual data with pool shops or any third party for marketing. Any future shop-facing insights are aggregated and anonymised — never identifiable.</li>
+        <li>We don't share your individual data with pool shops or any third party for marketing. Any future shop-facing insights are aggregated and anonymised, never identifiable.</li>
         <li>We don't show third-party advertising in the app.</li>
       </ul>
     </section>
 
     <section class="sect" id="where" aria-labelledby="where-h">
-      <h2 id="where-h">Where your data lives</h2>
-      <p>Your data is stored with Supabase (database and file storage) and protected by row-level security — your records are accessible only to your authenticated account. Some service providers (Supabase, Stripe, Anthropic, Resend, Google) may process data outside Australia; we choose providers with strong security and privacy practices.</p>
+      <h2 id="where-h">Where your data lives and who handles it</h2>
+      <p>Your data is stored with Supabase in Sydney, Australia, and protected by row-level security, so your records are accessible only to your authenticated account. These providers handle it for us:</p>
+      <ul>
+        <li><strong>Supabase:</strong> our database, sign-in, file storage and the back-end functions that run our features.</li>
+        <li><strong>Cloudflare:</strong> hosts the website and app, and runs the bot check.</li>
+        <li><strong>Stripe:</strong> payments.</li>
+        <li><strong>Anthropic:</strong> reads the photos you scan and answers Ask Mate (see above).</li>
+        <li><strong>Resend:</strong> sends our emails.</li>
+        <li><strong>Google:</strong> Google Analytics, and Google Fonts, which loads our fonts. Google receives your IP address when pages load.</li>
+      </ul>
+      <p>Several of these providers are based overseas or process data outside Australia, including in the United States. We choose providers with strong security and privacy practices, but we can't control their systems.</p>
+    </section>
+
+    <section class="sect" id="keep" aria-labelledby="keep-h">
+      <h2 id="keep-h">How long we keep it</h2>
+      <ul>
+        <li>Your account data stays until you delete your account.</li>
+        <li>Printout photos stay until you remove them or delete your account.</li>
+        <li>Scan records stay until you delete your account.</li>
+        <li>Stripe keeps payment records for as long as the law requires.</li>
+      </ul>
     </section>
 
     <section class="sect" id="access" aria-labelledby="access-h">
       <h2 id="access-h">Access, correction and deletion</h2>
-      <p>You can view and edit your data in the app at any time. In the app, under Profile, you can download a copy of everything we hold about you, and you can delete your account. Deleting removes your pool, water tests, equipment, events, My Shed, your shopping list, saved printout photos and the feedback you sent, and cancels any yearly subscription. It can't be undone. Stripe keeps its own payment records, as the law requires. If you'd rather we do it, or you can't get into the app, email <a href="mailto:hello@yourpoolmate.com.au">hello@yourpoolmate.com.au</a> and we'll action it within 30 days.</p>
+      <p>You can view and edit your data in the app at any time. In the app, under Profile, you can download a copy of everything we hold about you, and you can delete your account. Deleting removes your pool, water tests (and their edit trail), equipment, events, My Shed, your shopping list, Ask Mate chats, email and reminder history, saved printout photos and the feedback you sent, and cancels any yearly subscription. It can't be undone. Stripe keeps its own payment records, as the law requires. Our database provider may keep routine backups for a short time, so a deleted record can remain in a backup until it is overwritten. If you'd rather we do it, or you can't get into the app, email <a href="mailto:hello@yourpoolmate.com.au">hello@yourpoolmate.com.au</a> and we'll action it within 30 days.</p>
     </section>
 
     <section class="sect" id="cookies" aria-labelledby="cookies-h">
       <h2 id="cookies-h">Cookies and analytics</h2>
-      <p>The app uses cookies and local storage to keep you signed in and remember your settings. The website and app also use Google Analytics to count visits and see which features are used (for example, starting a trial or logging a test). Google Analytics sets its own cookies; you can block them in your browser or with Google's opt-out add-on. We don't run third-party advertising trackers in the app.</p>
+      <p>The app uses cookies and local storage to keep you signed in and remember your settings. The website and app also use Google Analytics to count visits and see which features are used (for example, starting a trial or logging a test). Google Analytics sets its own cookies; you can block them in your browser or with Google's opt-out add-on. The bot check (Cloudflare Turnstile) looks at signals from your browser to tell people from bots. We don't run third-party advertising trackers in the app.</p>
     </section>
 
     <section class="sect" id="emails" aria-labelledby="emails-h">
@@ -131,12 +161,13 @@
     <section class="sect" id="complaints" aria-labelledby="complaints-h">
       <h2 id="complaints-h">Contact and complaints</h2>
       <p>Questions or concerns: <a href="mailto:hello@yourpoolmate.com.au">hello@yourpoolmate.com.au</a>. If you're not satisfied with our response, you can contact the Office of the Australian Information Commissioner (oaic.gov.au).</p>
+      <p>If a data breach is likely to cause you serious harm, we'll tell you and the Office of the Australian Information Commissioner, as the Notifiable Data Breaches scheme requires.</p>
       <p class="updated-note">We'll update this policy as the product evolves and will note the date of the latest change above.</p>
     </section>
 
     <section class="contact-card" aria-labelledby="contact-h">
       <h2 id="contact-h">Questions? Ask a real person.</h2>
-      <p>Email us — a real person reads every message.</p>
+      <p>Email us. A real person reads every message.</p>
       <a class="btn btn-sun" href="mailto:hello@yourpoolmate.com.au">hello@yourpoolmate.com.au</a>
     </section>
   </div>

@@ -11,18 +11,18 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (auto-provided).
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import { deleteAccount } from "../_shared/delete-account.ts"
 
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 }
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } })
 
-serve(async (req) => {
+serve(withCors(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS })
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405)
 
@@ -60,4 +60,4 @@ serve(async (req) => {
     console.error("delete-account failed:", err)
     return json({ error: "Something went wrong. Nothing more was deleted. Please try again.", code: "SERVER_ERROR" }, 500)
   }
-})
+}, () => Deno.env.get("ALLOWED_ORIGINS") ?? ""))
