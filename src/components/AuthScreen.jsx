@@ -269,7 +269,7 @@ export default function AuthScreen() {
       return
     }
     setLoading(true)
-    const { data, error } = await signUpWithEmail(email, password, { firstName, lastName })
+    const { data, error } = await signUpWithEmail(email, password, { firstName, lastName }, poolAnswers)
 
     if (error) {
       setError(friendlyAuthError(error))
@@ -491,7 +491,7 @@ export default function AuthScreen() {
           </p>
           {hasPoolAnswers(poolAnswers) && (
             <p className={styles.formSubtext} style={{ fontSize: '1.0625rem', marginTop: 'var(--space-2)' }}>
-              Open the link on this device and your pool details will be waiting for you.
+              Your pool details are saved with your account, so they'll be waiting when you tap the link.
             </p>
           )}
           <p className={styles.formSubtext} style={{ fontSize: '1.0625rem', marginTop: 'var(--space-2)' }}>

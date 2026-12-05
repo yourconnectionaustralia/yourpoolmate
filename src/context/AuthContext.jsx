@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getCaptchaToken, primeCaptcha } from '../lib/captcha.js'
 import { shouldSyncName } from '../lib/authName.js'
+import { cleanPoolAnswers, hasPoolAnswers } from '../lib/pendingPool.js'
 
 const AuthContext = createContext(null)
 
@@ -168,7 +169,7 @@ export function AuthProvider({ children }) {
     return { data, error }
   }
 
-  async function signUpWithEmail(email, password, names = {}) {
+  async function signUpWithEmail(email, password, names = {}, pool = null) {
     const captchaToken = await getCaptchaToken()
     const firstName = (names.firstName ?? '').trim()
     const lastName = (names.lastName ?? '').trim()
@@ -188,7 +189,10 @@ export function AuthProvider({ children }) {
         data: {
           first_name: firstName,
           last_name: lastName,
-          full_name: [firstName, lastName].filter(Boolean).join(' ')
+          full_name: [firstName, lastName].filter(Boolean).join(' '),
+          // Pool-first sign-up answers, so they reach the account even when
+          // the confirm link opens in another browser (src/lib/pendingPool.js).
+          ...(hasPoolAnswers(pool) ? { signup_pool: cleanPoolAnswers(pool) } : {})
         }
       }
     })
