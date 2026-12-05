@@ -12,7 +12,7 @@
 import { useState } from 'react'
 import styles from './AuthScreen.module.css'
 import { POOL_SHAPES, POOL_SURFACES, POOL_TYPES, SANITISER_TYPES } from '../app/data/poolOptions.js'
-import { rectangularVolumeLitres } from '../lib/poolVolume.js'
+import { poolVolumeLitres } from '../lib/poolVolume.js'
 import { savePendingPool } from '../lib/pendingPool.js'
 
 // Shorter, plainer labels for the chlorination step. Stored values stay the
@@ -26,6 +26,36 @@ const SANITISER_HINTS = {
   'UV': 'UV unit, usually with a little chlorine',
   'Bromine': 'Bromine tablets or floater',
   'Other': "Something else, or I'm not sure",
+}
+
+// Which measurements the "measure the pool" calculator asks for, by the
+// shape picked above. The sums live in src/lib/poolVolume.js.
+const DEPTHS = [
+  { key: 'shallowM', label: 'Shallow end depth' },
+  { key: 'deepM', label: 'Deep end depth' },
+]
+const LENGTH_WIDTH = [
+  { key: 'lengthM', label: 'Length' },
+  { key: 'widthM', label: 'Width' },
+]
+export function calcFor(shape) {
+  switch (shape) {
+    case 'Round':
+      return { shape: 'round', label: 'Round', fields: [{ key: 'diameterM', label: 'Across (diameter)' }, ...DEPTHS] }
+    case 'Oval':
+      return { shape: 'oval', label: 'Oval', fields: [...LENGTH_WIDTH, ...DEPTHS], note: 'Length and width at the longest and widest points.' }
+    case 'Kidney / freeform':
+    case 'L-shaped':
+      return {
+        shape: 'kidney', label: shape, fields: [...LENGTH_WIDTH, ...DEPTHS],
+        note: 'Length and width at the longest and widest points. We take a bit off for the curves and corners.',
+      }
+    case 'Rectangular':
+    case 'Square':
+      return { shape: 'rectangle', label: shape, fields: [...LENGTH_WIDTH, ...DEPTHS] }
+    default:
+      return { shape: 'rectangle', label: '', fields: [...LENGTH_WIDTH, ...DEPTHS] }
+  }
 }
 
 export const POOL_SETUP_STEPS = 3
@@ -71,7 +101,7 @@ function Chips({ options, value, onPick, label }) {
 
 export default function PoolFirstSetup({ answers, setAnswers, onBack, onDone }) {
   const [step, setStep] = useState(1)
-  const [dims, setDims] = useState({ length: '', width: '', depth: '' })
+  const [dims, setDims] = useState({})
   const [error, setError] = useState('')
 
   const set = (key, value) => {
@@ -79,7 +109,11 @@ export default function PoolFirstSetup({ answers, setAnswers, onBack, onDone }) 
     setAnswers(a => ({ ...a, [key]: value }))
   }
 
-  const estimate = rectangularVolumeLitres(dims.length, dims.width, dims.depth)
+  const calc = calcFor(answers.shape)
+  const estimate = poolVolumeLitres(calc.shape, {
+    lengthM: dims.lengthM, widthM: dims.widthM, diameterM: dims.diameterM,
+    shallowM: dims.shallowM, deepM: dims.deepM,
+  })
   const vol = parseFloat(answers.volumeL)
 
   function next() {
@@ -121,8 +155,18 @@ export default function PoolFirstSetup({ answers, setAnswers, onBack, onDone }) 
           </p>
 
           <div className={styles.fieldBlock}>
+            <span className={styles.label}>Pool type</span>
+            <Chips options={POOL_TYPES} value={answers.type} onPick={v => set('type', v)} label="Pool type" />
+          </div>
+
+          <div className={styles.fieldBlock}>
+            <span className={styles.label}>Shape</span>
+            <Chips options={POOL_SHAPES} value={answers.shape} onPick={v => set('shape', v)} label="Pool shape" />
+          </div>
+
+          <div className={styles.fieldBlock}>
             <label className={styles.label} htmlFor="pool-volume">
-              Pool size (litres) <span className={styles.optional}>(best guess is fine)</span>
+              How many litres does it hold?
             </label>
             <input
               id="pool-volume"
@@ -136,20 +180,17 @@ export default function PoolFirstSetup({ answers, setAnswers, onBack, onDone }) 
             <p className={styles.fieldHint}>
               {vol > 0
                 ? `About ${(vol / 1000).toLocaleString('en-AU', { maximumFractionDigits: 1 })} kL`
-                : 'A typical Australian backyard pool is 40,000 to 50,000 litres.'}
+                : "It's often on your pool builder's paperwork or a pool shop printout. Most backyard pools hold 40,000 to 50,000 litres."}
             </p>
 
             <details className={styles.calc}>
-              <summary className={styles.calcSummary}>Not sure? Work it out from the pool's size</summary>
+              <summary className={styles.calcSummary}>Don't know? Measure the pool instead</summary>
               <p className={styles.fieldHint}>
-                Measure in metres. Average depth = (shallow end + deep end) ÷ 2.
+                Grab a tape measure and enter metres. We'll work out the litres
+                {calc.label ? ` for your ${calc.label.toLowerCase()} pool` : ''}. Close enough is fine.
               </p>
               <div className={styles.calcRow}>
-                {[
-                  { key: 'length', label: 'Length' },
-                  { key: 'width', label: 'Width' },
-                  { key: 'depth', label: 'Avg depth' },
-                ].map(f => (
+                {calc.fields.map(f => (
                   <div key={f.key}>
                     <label className={styles.label} htmlFor={`pool-${f.key}`}>{f.label}</label>
                     <input
@@ -158,12 +199,13 @@ export default function PoolFirstSetup({ answers, setAnswers, onBack, onDone }) 
                       type="number"
                       inputMode="decimal"
                       placeholder="m"
-                      value={dims[f.key]}
+                      value={dims[f.key] || ''}
                       onChange={e => setDims(d => ({ ...d, [f.key]: e.target.value }))}
                     />
                   </div>
                 ))}
               </div>
+              {calc.note && <p className={styles.fieldHint}>{calc.note}</p>}
               {estimate && (
                 <div className={styles.calcResult}>
                   <span>About <strong>{estimate.toLocaleString('en-AU')} L</strong></span>
@@ -173,16 +215,6 @@ export default function PoolFirstSetup({ answers, setAnswers, onBack, onDone }) 
                 </div>
               )}
             </details>
-          </div>
-
-          <div className={styles.fieldBlock}>
-            <span className={styles.label} id="pool-type-label">Pool type</span>
-            <Chips options={POOL_TYPES} value={answers.type} onPick={v => set('type', v)} label="Pool type" />
-          </div>
-
-          <div className={styles.fieldBlock}>
-            <span className={styles.label}>Shape</span>
-            <Chips options={POOL_SHAPES} value={answers.shape} onPick={v => set('shape', v)} label="Pool shape" />
           </div>
         </>
       )}
