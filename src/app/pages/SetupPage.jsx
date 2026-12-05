@@ -144,7 +144,8 @@ export function SetupPage({ poolProfile, onSave }) {
           <div className="input-group">
             <label className="input-label">Shape</label>
             <select className="input" value={form.shape} onChange={e => set('shape', e.target.value)}>
-              {POOL_SHAPES.map(s => <option key={s} value={s}>{s}</option>)}
+              {(POOL_SHAPES.includes(form.shape) || !form.shape ? POOL_SHAPES : [...POOL_SHAPES, form.shape])
+                .map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
         </div>

@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   PENDING_POOL_KEY, PENDING_POOL_MAX_AGE_MS, cleanPoolAnswers, hasPoolAnswers,
   poolProfileFromAnswers, savePendingPool, loadPendingPool, clearPendingPool,
+  findPendingPool, poolAnswersFromUser,
 } from './pendingPool.js'
 
 function memStore() {
@@ -58,4 +59,29 @@ test('profile shape matches what savePoolProfile reads', () => {
   assert.equal(p.sanitiser, 'Saltwater chlorinator')
   assert.equal(p.hasCover, true)
   assert.equal(poolProfileFromAnswers({}).volumeL, 0)
+})
+
+test('the account copy is used when this browser has none', () => {
+  const s = memStore()
+  const user = { created_at: new Date(1000).toISOString(), user_metadata: { signup_pool: answers } }
+  assert.deepEqual(findPendingPool(user, s, 2000), cleanPoolAnswers(answers))
+})
+
+test('this browser wins over the account copy', () => {
+  const s = memStore()
+  savePendingPool({ ...answers, volumeL: 30000 }, s, 1000)
+  const user = { created_at: new Date(1000).toISOString(), user_metadata: { signup_pool: answers } }
+  assert.equal(findPendingPool(user, s, 2000).volumeL, 30000)
+})
+
+test('the account copy is ignored on an old account', () => {
+  const user = { created_at: new Date(0).toISOString(), user_metadata: { signup_pool: answers } }
+  assert.equal(poolAnswersFromUser(user, PENDING_POOL_MAX_AGE_MS + 1), null)
+  assert.equal(poolAnswersFromUser({ created_at: new Date().toISOString(), user_metadata: {} }), null)
+})
+
+test('Figure-8 and Other are no longer shape choices', () => {
+  assert.equal(cleanPoolAnswers({ shape: 'Figure-8' }).shape, '')
+  assert.equal(cleanPoolAnswers({ shape: 'Other' }).shape, '')
+  assert.equal(cleanPoolAnswers({ shape: 'L-shaped' }).shape, 'L-shaped')
 })

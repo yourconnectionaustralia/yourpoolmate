@@ -10,8 +10,10 @@ export const POOL_TYPES = [
 
 export const POOL_SHAPES = [
   'Rectangular', 'Oval', 'Kidney / freeform', 'Round',
-  'L-shaped', 'Square', 'Figure-8', 'Other',
+  'L-shaped', 'Square',
 ];
+// Figure-8 and Other were dropped (Dec 2026). Pools already saved with them
+// keep the value: Pool setup still shows it as the current choice.
 
 export const POOL_SURFACES = [
   'Pebble / pebblecrete', 'Concrete / rendered', 'Fibreglass',

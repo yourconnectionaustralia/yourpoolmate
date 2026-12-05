@@ -87,6 +87,27 @@ export function loadPendingPool(storage = globalThis.localStorage, now = Date.no
   }
 }
 
+/**
+ * Email sign-ups also store the answers on the account itself (Supabase
+ * user_metadata.signup_pool, see signUpWithEmail). That copy follows the
+ * owner when the confirm-email link opens in a different browser than the
+ * one they signed up in: the home-screen app vs Safari, or the Gmail app's
+ * own browser. Only read for a new account, so it can't come back later.
+ */
+export function poolAnswersFromUser(user, now = Date.now()) {
+  const raw = user?.user_metadata?.signup_pool
+  if (!raw || typeof raw !== 'object') return null
+  const created = Date.parse(user.created_at || '')
+  if (!Number.isFinite(created) || now - created > PENDING_POOL_MAX_AGE_MS) return null
+  const answers = cleanPoolAnswers(raw)
+  return hasPoolAnswers(answers) ? answers : null
+}
+
+/** This browser's answers first (they may be newer), then the account's copy. */
+export function findPendingPool(user, storage = globalThis.localStorage, now = Date.now()) {
+  return loadPendingPool(storage, now) || poolAnswersFromUser(user, now)
+}
+
 export function clearPendingPool(storage = globalThis.localStorage) {
   try { storage?.removeItem(PENDING_POOL_KEY) } catch { /* ignore */ }
 }

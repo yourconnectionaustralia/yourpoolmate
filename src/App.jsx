@@ -8,7 +8,7 @@ import AppSkeleton from './components/AppSkeleton.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import * as db from './lib/db.js';
 import { memberFormFromRow } from './lib/memberProfile.js';
-import { clearPendingPool, loadPendingPool, poolProfileFromAnswers } from './lib/pendingPool.js';
+import { clearPendingPool, findPendingPool, poolProfileFromAnswers } from './lib/pendingPool.js';
 import MemberProfileForm from './components/MemberProfileForm.jsx';
 import { ReminderOffer, ReminderSettings } from './components/ReminderSettings.jsx';
 import AccountData from './components/AccountData.jsx';
@@ -219,14 +219,15 @@ export default function App() {
   }, [user?.id]);
 
   // Pool-first sign-up (Dec 2026): the owner described their pool before
-  // making a login, and the answers waited in this browser. On the first
+  // making a login. The answers wait in this browser and, for email sign-ups,
+  // on the account too (so a confirm link opened elsewhere still finds them). On the first
   // sign-in with no pool profile, save them as the profile and go straight
   // to the walkthrough, so the in-app setup sheet never shows. If the save
   // fails, the setup sheet below is the fallback.
   const [poolImport, setPoolImport] = useState('idle'); // 'idle' | 'saving' | 'failed'
   useEffect(() => {
     if (!user?.id || hasPoolProfile !== false || poolImport !== 'idle') return;
-    const answers = loadPendingPool();
+    const answers = findPendingPool(user);
     if (!answers) return;
     setPoolImport('saving');
     db.savePoolProfile(user.id, poolProfileFromAnswers(answers))
@@ -247,9 +248,9 @@ export default function App() {
         setPoolImport('failed');
       });
   }, [user?.id, hasPoolProfile, poolImport]);
-  // Read on every render (a cheap localStorage read) so the setup sheet can't
+  // Read on every render (a cheap read) so the setup sheet can't
   // flash up in the moment before the effect above starts saving.
-  const pendingPoolWaiting = poolImport === 'saving' || (poolImport === 'idle' && hasPoolProfile === false && Boolean(loadPendingPool()));
+  const pendingPoolWaiting = poolImport === 'saving' || (poolImport === 'idle' && hasPoolProfile === false && Boolean(findPendingPool(user)));
 
   // Welcome and first-test emails go out as soon as they are due, not at the
   // next scheduled sweep. New members only; the server decides what is owed.
@@ -889,7 +890,7 @@ export default function App() {
             />
           )}
           {activeView === 'setup' && (
-            <SetupPage poolProfile={poolProfile} onSave={handleSavePool} />
+            <SetupPage key={dataReady ? 'ready' : 'loading'} poolProfile={poolProfile} onSave={handleSavePool} />
           )}
           {activeView === 'equipment' && (
             <EquipmentPage
