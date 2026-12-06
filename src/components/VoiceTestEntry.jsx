@@ -15,6 +15,7 @@ import {
 } from '../lib/parseVoiceReadings.js';
 import PoolLookQuestion from './PoolLookQuestion.jsx';
 import PoolStateQuestions from './PoolStateQuestions.jsx';
+import { WaveMark } from '../app/visuals.jsx';
 
 const LANGS = ['en-AU', 'en-GB', 'en-US'];
 
@@ -254,7 +255,7 @@ export default function VoiceTestEntry({ onClose, onComplete }) {
               <div aria-live="polite" style={{ minHeight: 28, marginTop: 12 }}>
                 {listening && (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 17, color: 'var(--gray-mid)' }}>
-                    <span className="dot-loader"><span/><span/><span/></span>
+                    <WaveMark size={26} moving />
                     Listening…
                   </span>
                 )}

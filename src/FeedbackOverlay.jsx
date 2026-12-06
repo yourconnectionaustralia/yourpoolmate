@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from './lib/supabase.js';
 import { PoolIcon } from './components/PoolIcon.jsx';
+import { WaveMark } from './app/visuals.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // Page label map — must match the activeView keys in App.jsx
@@ -381,7 +382,7 @@ export default function FeedbackOverlay({ activeView, openToken = 0, onNoteCount
                         disabled={submitting}
                       >
                         {submitting ? (
-                          <span className="dot-loader"><span/><span/><span/></span>
+                          <WaveMark size={22} tone="white" moving />
                         ) : (
                           `Submit round · ${notes.length} note${notes.length !== 1 ? 's' : ''}`
                         )}

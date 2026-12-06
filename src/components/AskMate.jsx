@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { trackEvent } from '../lib/analytics.js';
+import { WaveLoader } from '../app/visuals.jsx';
 
 const STARTERS = [
   'Why is my pool cloudy?',
@@ -151,7 +152,7 @@ export default function AskMate({ userId, getContext, onOpenPlan }) {
         {busy && (
           <div className="ask-bubble ask-bubble-assistant">
             <span className="ask-who">Mate</span>
-            <p><span className="dot-loader"><span /><span /><span /></span> Thinking it over…</p>
+            <p><WaveLoader size={26} label="Thinking it over…" /></p>
           </div>
         )}
         <div ref={endRef} />

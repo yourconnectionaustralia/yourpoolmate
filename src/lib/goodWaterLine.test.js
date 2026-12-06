@@ -59,25 +59,26 @@ test('a missing test time still names a week, and the copy stays quiet', () => {
   assert.equal(/confetti|celebrat|fantastic|amazing/i.test(source), false);
 });
 
-test('the home screen centres the score and does not invent local weather', () => {
+test('the home screen leads with the swim call and does not invent local weather', () => {
   const app = appSource();
   const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
 
-  assert.match(app, /score >= 80 \? 'score-ring-fill score-good'/);
-  assert.match(app, /score >= 60 \? 'score-ring-fill score-warn'/);
-  assert.match(app, /score-ring-fill score-critical/);
+  // One status scale for every ring (src/lib/scoreStatus.js).
+  assert.match(app, /const status = scoreStatus\(score\)/);
+  assert.match(app, /score-ring-fill \$\{RING_CLASS\[status\.tone\]\}/);
   assert.match(app, /const showQuietLine = waterLooksGood\(score, plan\.steps\.length > 0\) && plan\.swim\.tone === 'good'/);
-  assert.match(app, /className="card score-hero-card"/);
-  assert.match(app, /<HealthScoreRing score=\{score\} size=\{240\} \/>/);
-  assert.match(app, /className="score-quiet"/);
+  // Swim call card first: verdict and ring side by side, next step below.
+  assert.match(app, /className=\{`card swim-hero swim-hero-\$\{tone\}`\}/);
+  assert.match(app, /<HealthScoreRing score=\{score\} size=\{104\} \/>/);
   assert.match(app, /\{showQuietLine && <p className="score-quiet">\{goodWaterLine\(lastTest\)\}<\/p>\}/);
-  assert.match(app, /<SwimCall/);
+  assert.match(app, /<SwimCall[\s\S]*?showHeader=\{false\}/);
+  // The ring starts filling at once: no grey pause.
+  assert.match(css, /\.score-ring-fill \{ animation: scoreFill 1\.2s [^;]*both; \}/);
   // Climate on the home screen is a labelled monthly average, never a forecast.
   const plan = readFileSync(new URL('./plan.js', import.meta.url), 'utf8');
   assert.match(plan, /not a forecast/);
   assert.equal(/forecast\(|rain(fall)? (today|overnight)/i.test(plan), false);
-  assert.match(css, /\.score-hero-card \{[\s\S]*?align-items: center;/);
-  assert.match(css, /\.score-hero-card \{[\s\S]*?justify-content: center;/);
+  assert.match(css, /\.swim-hero-top \{[\s\S]*?align-items: center;/);
   assert.match(css, /\.score-quiet \{[\s\S]*?text-align: center;/);
   assert.equal(/Malvern|3144|confetti/i.test(app), false);
   assert.equal(/Malvern|3144/.test(css), false);

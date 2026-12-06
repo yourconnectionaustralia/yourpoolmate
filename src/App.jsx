@@ -22,7 +22,7 @@ import { doseEventFor, retestPrompt } from './lib/doseLog.js';
 import { buildPlan, optionAmount, planContext } from './lib/plan.js';
 import { drawForDose, hasPrice, lowStock, planShortfall, productKeyForDose, shedWithStock } from './lib/shed.js';
 import { nextOpenStep as nextStep, passedFor, readPassed, setPassed, writePassed } from './lib/passedSteps.js';
-import { cleanPins, togglePin } from './components/HomeCards.jsx';
+import { cleanPins } from './components/HomeCards.jsx';
 import { supabase } from './lib/supabase.js';
 import { fetchCheckoutPricing, offerCopy } from './lib/stripeCheckout.js';
 import { CHECKOUT_RETURN_KEY, CheckoutButton, CheckoutReturnNote, captureCheckoutReturn, trackCheckoutSuccessOnce } from './app/checkout/Checkout.jsx';
@@ -32,6 +32,7 @@ import { hasVolume, scoreFor } from './app/helpers.js';
 import { Icon } from './app/icons.jsx';
 import { MobileMoreDrawer } from './app/nav/MobileMoreDrawer.jsx';
 import { MobileNav } from './app/nav/MobileNav.jsx';
+import { CHEM_VIEWS, ChemTabs } from './app/nav/ChemTabs.jsx';
 import { Sidebar } from './app/nav/Sidebar.jsx';
 import { HelpSheet } from './app/overlays/HelpSheet.jsx';
 import { VolumeGateModal } from './app/overlays/VolumeGateModal.jsx';
@@ -99,7 +100,6 @@ export default function App() {
   const [pins, setPins] = useState(() => {
     try { return cleanPins(JSON.parse(localStorage.getItem('ypm.pins.v1') || 'null') ?? undefined); } catch { return cleanPins(); }
   });
-  const [pinNotice, setPinNotice] = useState(null);
   // The bottom bar's three owner-chosen buttons: saved to the account with
   // the pins, and kept on this device too.
   const [navSlots, setNavSlots] = useState(() => {
@@ -143,10 +143,13 @@ export default function App() {
     }
   }, [tourSeenKey]);
 
-  // Shared action for every "Log test" entry point: go to Tests and open the form.
+  // Logging a test opens the test strip reader by default (Dec 2026), over the
+  // Water Tests screen, so closing it leaves the printout scan, voice entry
+  // and the typed form one tap away.
   const goLogTest = () => {
     setActiveView('tests');
-    setOpenTestForm(true);
+    setScanMode('strip');
+    setShowScan(true);
   };
 
   // Opens the existing feedback panel. A new token each tap so closing
@@ -658,21 +661,17 @@ export default function App() {
       setShed((sh) => ({ ...sh, items: prev }));
     });
   };
-  const handleTogglePin = (view, label) => {
-    const result = togglePin(pins, view);
-    const name = label || view;
-    setPinNotice(result.notice
-      || (result.pins.includes(view) ? `Pinned ${name} to Home.` : `Removed ${name} from Home.`));
-    if (result.pins === pins) return;
-    setPins(result.pins);
-    try { localStorage.setItem('ypm.pins.v1', JSON.stringify(result.pins)); } catch { /* private mode */ }
-    db.saveAppPrefs(user.id, { pins: result.pins, nav: navSlots }).catch(() => { /* kept on this device */ });
-  };
-  const handleSaveNav = (next) => {
-    const clean = cleanNav(next);
+  // Bottom bar and Home shortcuts, chosen together in Profile → Layout.
+  const handleSaveLayout = (nextNav, nextPins) => {
+    const clean = cleanNav(nextNav);
+    const cleanP = cleanPins(nextPins);
     setNavSlots(clean);
-    try { localStorage.setItem('ypm.nav.v1', JSON.stringify(clean)); } catch { /* private mode */ }
-    db.saveAppPrefs(user.id, { pins, nav: clean }).catch(() => { /* kept on this device */ });
+    setPins(cleanP);
+    try {
+      localStorage.setItem('ypm.nav.v1', JSON.stringify(clean));
+      localStorage.setItem('ypm.pins.v1', JSON.stringify(cleanP));
+    } catch { /* private mode */ }
+    db.saveAppPrefs(user.id, { pins: cleanP, nav: clean }).catch(() => { /* kept on this device */ });
   };
   const openView = (view) => {
     setActiveView(view);
@@ -730,7 +729,15 @@ export default function App() {
   if (recoveryMode) return <AuthScreen />;
   if (!session) return <AuthScreen />;
   if (trialExpired && !isPremium) {
-    return <TrialExpiredScreen pricing={pricing} checkoutReturn={checkoutReturn} onSignOut={signOut} />;
+    return (
+      <TrialExpiredScreen
+        pricing={pricing}
+        checkoutReturn={checkoutReturn}
+        onSignOut={signOut}
+        tests={dataReady ? testHistory : []}
+        lastScore={dataReady && testData ? scoreFor(testData, poolProfile?.sanitiser, saltRange, poolProfile?.surface, poolProfile?.hasCover) : null}
+      />
+    );
   }
   // Signed in, trial fine, data still arriving: draw the app's own layout in
   // grey (skeleton) instead of a spinner. Same early return as before, so
@@ -750,8 +757,9 @@ export default function App() {
           {!isPremium && trialDaysLeft !== null && (
             <span className="topnav-trial-badge">{trialDaysLeft} {trialDaysLeft === 1 ? 'day' : 'days'} left</span>
           )}
-          <button className="btn btn-ghost btn-sm" onClick={() => setShowHelp(true)}>Help</button>
-          <button className="btn btn-nav" onClick={goLogTest}>
+          {/* On a phone the bottom bar has Test and More has Help. */}
+          <button className="btn btn-ghost btn-sm topnav-desktop-only" onClick={() => setShowHelp(true)}>Help</button>
+          <button className="btn btn-nav topnav-desktop-only" onClick={goLogTest}>
             Test Water
           </button>
         </div>
@@ -839,6 +847,9 @@ export default function App() {
               retest={retestPrompt(events, testData?.createdAt)}
               afterTest={afterTest}
             />
+          )}
+          {CHEM_VIEWS.includes(activeView) && (
+            <ChemTabs activeView={activeView} onNav={openView} shopCount={shopCount} />
           )}
           {activeView === 'shed' && (
             <ShedPage
@@ -977,6 +988,13 @@ export default function App() {
                   <button className="btn btn-ghost btn-sm" onClick={signOut}>Sign out</button>
                 </div>
               </div>
+              <div className="card-section layout-card" style={{ marginTop: 16 }}>
+                <div className="eyebrow" style={{ marginBottom: 12 }}>Layout</div>
+                <div style={{ fontSize: 17, color: 'var(--gray-dark)', marginBottom: 12 }}>
+                  Choose the buttons on your bottom bar and the shortcuts on Today.
+                </div>
+                <button className="btn btn-ghost" onClick={() => setNavEditorOpen(true)}>Change layout</button>
+              </div>
               <div style={{ marginTop: 16 }}>
                 <MemberProfileForm
                   initial={memberDetails}
@@ -1046,7 +1064,7 @@ export default function App() {
         activeView={activeView}
         onNav={(view) => { setActiveView(view); setMobileDrawerOpen(false); }}
         pendingActions={pendingActions}
-        onMore={() => { setPinNotice(null); setMobileDrawerOpen(v => !v); }}
+        onMore={() => setMobileDrawerOpen(v => !v)}
         onLogTest={goLogTest}
         nav={navSlots}
       />
@@ -1056,22 +1074,19 @@ export default function App() {
         <MobileMoreDrawer
           activeView={activeView}
           onNav={setActiveView}
-          onClose={() => { setPinNotice(null); setMobileDrawerOpen(false); }}
+          onClose={() => setMobileDrawerOpen(false)}
           onHelp={() => setShowHelp(true)}
           onFeedback={openFeedback}
           feedbackNoteCount={feedbackNoteCount}
-          pins={pins}
-          onTogglePin={handleTogglePin}
-          pinNotice={pinNotice}
           shopCount={shopCount}
+          pendingActions={pendingActions}
           nav={navSlots}
-          onEditNav={() => setNavEditorOpen(true)}
           onSignOut={signOut}
         />
       )}
       {navEditorOpen && (
         <ScreenBoundary popup onClose={() => setNavEditorOpen(false)}>
-          <NavEditor nav={navSlots} onSave={handleSaveNav} onClose={() => setNavEditorOpen(false)} />
+          <NavEditor nav={navSlots} pins={pins} onSave={handleSaveLayout} onClose={() => setNavEditorOpen(false)} />
         </ScreenBoundary>
       )}
 
