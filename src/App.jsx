@@ -146,10 +146,10 @@ export default function App() {
   // Logging a test opens the test strip reader by default (Dec 2026), over the
   // Water Tests screen, so closing it leaves the printout scan, voice entry
   // and the typed form one tap away.
+  // Test opens the Test page, where "Read my test strip" is the big first
+  // button (James, 6 Dec 2026: page first, not straight into the camera).
   const goLogTest = () => {
     setActiveView('tests');
-    setScanMode('strip');
-    setShowScan(true);
   };
 
   // Opens the existing feedback panel. A new token each tap so closing

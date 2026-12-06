@@ -7,9 +7,9 @@ import { appSource } from '../testing/appSource.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-test('logging a test opens the test strip reader by default', () => {
+test('Test opens the Test page, with the strip reader as the first choice', () => {
   const app = appSource();
-  assert.match(app, /const goLogTest = \(\) => \{\s*setActiveView\('tests'\);\s*setScanMode\('strip'\);\s*setShowScan\(true\);/);
+  assert.match(app, /const goLogTest = \(\) => \{\s*setActiveView\('tests'\);\s*\};/);
   // On the Test screen the strip reader is the big first button.
   const tests = read('../app/pages/WaterTestsPage.jsx');
   assert.ok(tests.indexOf('Read my test strip') < tests.indexOf('Scan test results'));
