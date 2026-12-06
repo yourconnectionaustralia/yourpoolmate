@@ -140,7 +140,7 @@ export function EquipmentForm({ form, setForm, onSave, onCancel, isNew, saving, 
         </div>
       </div>
       {error && (
-        <p role="alert" style={{ fontSize: 17, color: '#e05555', marginTop: 10, marginBottom: 0 }}>
+        <p role="alert" style={{ fontSize: 17, color: 'var(--red)', marginTop: 10, marginBottom: 0 }}>
           {error}
         </p>
       )}

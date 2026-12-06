@@ -7,9 +7,15 @@ import { WaveMark } from './app/visuals.jsx';
 // Page label map — must match the activeView keys in App.jsx
 // ─────────────────────────────────────────────────────────────────
 const PAGE_LABELS = {
-  health:    'Health Score',
-  tests:     'Water Tests',
-  history:   'Chemistry Log',
+  health:    'Today',
+  tests:     'Test',
+  history:   'History',
+  chat:      'Ask Mate',
+  plan:      'Plan',
+  fixer:     'Problem fixer',
+  shed:      'My Shed',
+  shop:      'Shopping list',
+  costs:     'Costs',
   setup:     'Pool Setup',
   equipment: 'Equipment',
   schedule:  'Seasonal Tips',
@@ -120,12 +126,19 @@ export default function FeedbackOverlay({ activeView, openToken = 0, onNoteCount
     if (notes.length === 0) return;
     setSubmitting(true);
     try {
+      // The id is made here so the alert can point at the saved row (the app
+      // may insert feedback but never read it back).
+      const id = crypto.randomUUID();
       const { error } = await supabase.from('feedback_rounds').insert({
+        id,
         round_label: roundLabel.trim() || `Round – ${new Date().toLocaleDateString('en-AU')}`,
         notes,
         device_info: navigator.userAgent,
       });
       if (error) throw error;
+      // Email it to the owner inbox so it gets read and actioned. The round is
+      // already saved, so a failed email is not the member's problem.
+      supabase.functions.invoke('feedback-alert', { body: { id } }).catch(() => {});
       setNotes([]);
       setRoundLabel('');
       localStorage.removeItem(STORAGE_KEY);
@@ -259,7 +272,7 @@ export default function FeedbackOverlay({ activeView, openToken = 0, onNoteCount
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="4 12 10 18 20 6"/>
                 </svg>
-                <span>Round submitted. Thank you!</span>
+                <span>Sent. Thanks, it goes straight to James and gets read.</span>
               </div>
             ) : (
               <div className="feedback-panel-body">

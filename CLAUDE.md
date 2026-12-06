@@ -154,12 +154,14 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 | Seasonal task checklist | ✅ Built |
 | Chemical addition log | ✅ Built |
 | Premium tier gating | ✅ Built |
-| Floating feedback widget | ✅ Built |
+| Floating feedback widget | ✅ Built. Dec 2026: each round is emailed to OWNER_ALERT_EMAIL by the `feedback-alert` edge function (reply-to = the member). Triage with status/action_note on `feedback_rounds` and the `feedback_inbox` view (migration 031) |
 | 30-day hard-countdown free trial logic | ✅ Built (migration 004) |
 | Marketing site (HTML) — "Start free" CTA, no payment | ✅ Built (checkout moved in-app Sep 2026) |
 | Stripe payment processing — checkout + webhook Edge Functions, paywall wired | ✅ Built (Sep 2026, migration 014) — needs Stripe keys/secrets + webhook endpoint set |
 | Ask Mate (Oct 2026): in-app AI chat, `pool-chat` Edge Function + migration 022. 5 chats/month × 10 questions each (secrets `CHAT_SESSIONS_PER_MONTH`, `CHAT_QUESTIONS_PER_SESSION`; model `CHAT_MODEL`, default claude-haiku-5-5). Owner-chosen bottom bar (3 slots, Test fixed middle, More fixed right), saved in `user_profiles.app_prefs.nav` | ✅ Built |
 | v3 (Oct 2026): Plan tab, safe-to-swim call, one-tap next dose, My Shed, receipt scan, shopping list, Costs, share-a-report link, pinned shortcuts, pump/chlorinator settings | ✅ Built — ported from the staging Worker into the live stack. Needs migration 021 applied (Deploy Supabase → Run workflow). See `docs/V3_RELEASE.md` |
+
+**UI refresh (Dec 2026):** bottom bar Today · History · Test (test tube) · Ask Mate · More; Test opens the strip reader; the logo wave (`WaveMark`/`WaveLoader` in `src/app/visuals.jsx`) is the only loader; Home sections minimise with a "−" (`src/app/collapse.jsx`, remembered per device; the swim call never minimises). App text colours are the email palette: ink #13262E, mid #4E6671, depth #063B4C, ocean #0B7799.
 
 **Guest onboarding trigger:** wired. `App.jsx` shows `GuestOnboarding` to any signed-in user with no pool profile, then hands off to the app tour.
 

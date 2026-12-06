@@ -5,6 +5,7 @@
 // low, and the owner's pinned shortcuts.
 
 import { useState } from 'react';
+import { CollapseButton, useCollapsed } from '../app/collapse.jsx';
 import { doseLabel, isBuyable } from '../lib/plan.js';
 import { periodWindow, scoreSummary, spendTotal, spendBuckets, formatAud, productName } from '../lib/shed.js';
 
@@ -100,6 +101,7 @@ function Change({ delta, goodWhen, label }) {
 }
 
 export function ThirtyDays({ tests, events, onOpen }) {
+  const [collapsed, toggle] = useCollapsed('thirty-days');
   if (!tests.length) return null;
   const now = new Date();
   const { current, previous } = periodWindow('30d', 0, now);
@@ -115,8 +117,10 @@ export function ThirtyDays({ tests, events, onOpen }) {
     <section className="card-section teaser" aria-labelledby="teaser-title">
       <div className="teaser-head">
         <h2 id="teaser-title" className="plan-h2">Last 30 days</h2>
-        <button className="link-btn" onClick={() => onOpen('history')}>Chemistry log</button>
+        {!collapsed && <button className="link-btn" onClick={() => onOpen('history')}>Chemistry log</button>}
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="Last 30 days" controls="teaser-body" />
       </div>
+      {!collapsed && (<div id="teaser-body">
       <div className="teaser-grid">
         <div>
           <p className="teaser-label">Average score</p>
@@ -149,20 +153,30 @@ export function ThirtyDays({ tests, events, onOpen }) {
           <p className="plan-small">Doses you marked as added, week by week.</p>
         </>
       )}
+      </div>)}
     </section>
   );
 }
 
 export function ThisMonth({ climate, pumpHours, volumeL, turnover }) {
+  const [collapsed, toggle] = useCollapsed('this-month');
   return (
     <section className="card-section this-month" aria-label="This month">
-      <h2 className="plan-h2">{climate.summary}</h2>
+      <div className="section-head">
+        <div>
+          <p className="section-eyebrow">This month</p>
+          <h2 className="plan-h2">{climate.summary}</h2>
+        </div>
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="This month" controls="this-month-body" />
+      </div>
+      {!collapsed && (<div id="this-month-body">
       <p>{climate.advice}</p>
       <p>
         {climate.season} pump run: <strong>{pumpHours ? `${pumpHours} hours (yours)` : climate.pumpHours}</strong>
         {volumeL > 0 && turnover > 0 ? `. One turnover of your pool takes about ${turnover} hours at a typical 200 L a minute.` : '.'}
       </p>
       <p className="plan-small">{climate.sourceNote}</p>
+      </div>)}
     </section>
   );
 }

@@ -10,6 +10,7 @@ import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, ThisMonth, ToBuy 
 import { fmtReading, formatRelative, melbourneGreeting } from '../helpers.js';
 import { Icon } from '../icons.jsx';
 import { HealthScoreRing } from '../visuals.jsx';
+import { CollapseButton, useCollapsed } from '../collapse.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // HEALTH SCORE PAGE
@@ -27,9 +28,14 @@ function useHomeGreeting(user) {
 
 // One card for the two "I'm stuck" ways out, instead of two separate links.
 function NeedAHand({ onOpenFixer, onOpen }) {
+  const [collapsed, toggle] = useCollapsed('need-a-hand');
   return (
     <section className="card hand-card" aria-labelledby="hand-title">
-      <h2 id="hand-title">Need a hand?</h2>
+      <div className="section-head">
+        <h2 id="hand-title">Need a hand?</h2>
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="Need a hand" controls="hand-body" />
+      </div>
+      {!collapsed && (<div id="hand-body">
       <button className="hand-row" onClick={onOpenFixer}>
         <span className="hand-row-title">Water looking off?</span>
         <span className="hand-row-sub">Green, cloudy, stinging eyes, foam or stains: open the problem fixer.</span>
@@ -38,6 +44,7 @@ function NeedAHand({ onOpenFixer, onOpen }) {
         <span className="hand-row-title">Ask Mate</span>
         <span className="hand-row-sub">Plain-English answers that know your pool's litres and readings.</span>
       </button>
+      </div>)}
     </section>
   );
 }
@@ -47,6 +54,7 @@ const STATE_TAG = { low: 'Low', high: 'High' };
 // Readings as compact rows. Anything off target is always in view; the
 // readings in range fold into one line the owner can open.
 function Readings({ rows, combined, when }) {
+  const [collapsed, toggle] = useCollapsed('readings');
   const off = rows.filter((r) => r.state === 'low' || r.state === 'high');
   const rest = rows.filter((r) => r.state !== 'low' && r.state !== 'high');
   const okNames = rest.filter((r) => r.state === 'ok').map((r) => r.short || r.name);
@@ -66,7 +74,9 @@ function Readings({ rows, combined, when }) {
       <div className="readings-head">
         <h2 id="readings-title">{off.length ? `${off.length} reading${off.length === 1 ? '' : 's'} off target` : 'All readings in range'}</h2>
         <p>{when}</p>
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="readings" controls="readings-body" />
       </div>
+      {!collapsed && (<div id="readings-body">
       {off.map(row)}
       {rest.length > 0 && (off.length > 0 ? (
         <details className="readings-more">
@@ -77,6 +87,7 @@ function Readings({ rows, combined, when }) {
       {combined != null && (
         <p className="plan-small" style={{ marginTop: 8 }}>Combined chlorine (total minus free): {combined} ppm.</p>
       )}
+      </div>)}
     </section>
   );
 }
