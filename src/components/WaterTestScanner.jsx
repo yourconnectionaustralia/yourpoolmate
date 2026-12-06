@@ -27,6 +27,7 @@ import { STRIP_CAVEAT, STRIP_NOT_READY, STRIP_TIPS, isStripReply, stripConfidenc
 import { isoFromDateInput, toDateInput } from '../lib/testFields.js';
 import PoolLookQuestion from './PoolLookQuestion.jsx';
 import PoolStateQuestions from './PoolStateQuestions.jsx';
+import { WaveMark } from '../app/visuals.jsx';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -340,7 +341,7 @@ export default function WaterTestScanner({ onClose, onComplete, poolVolumeL = nu
               <img src={preview} alt="Your water test photo"
                    style={{ maxHeight: 120, maxWidth: '100%', borderRadius: 'var(--r-md)', opacity: 0.85 }} />
             )}
-            <div className="dot-loader"><span/><span/><span/></div>
+            <WaveMark size={56} moving />
             <span style={{ fontSize: 17, color: 'var(--gray-mid)' }}>
               {isStrip
                 ? 'Matching the colours on your strip…'

@@ -372,7 +372,7 @@ function StepWelcome() {
         </div>
         <div className={styles.feature}>
           <TickIcon />
-          Every test is saved to protect your pool warranty
+          Every test is saved: the records warranties ask for
         </div>
         <div className={styles.feature}>
           <TickIcon />

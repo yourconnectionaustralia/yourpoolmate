@@ -98,6 +98,22 @@ export const Icon = {
       <path d="M3.68 13.5 Q 7.8 11.55 12 13.5 T 20.33 13.5 A 8.4 8.4 0 0 1 3.68 13.5 Z" fill="white"/>
     </svg>
   ),
+  // Test tube with water in it: the bottom bar's Test button.
+  testTube: (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 2.5h8"/>
+      <path d="M9.5 2.5v14.5a2.5 2.5 0 0 0 5 0V2.5"/>
+      <path d="M9.5 11.5c.9-.6 1.6-.6 2.5 0s1.6.6 2.5 0" />
+    </svg>
+  ),
+  // Clipboard with lines: the record of tests and doses.
+  record: (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="5" y="4" width="14" height="17" rx="2"/>
+      <path d="M9 4V3h6v1"/>
+      <path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/>
+    </svg>
+  ),
   menu: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
@@ -122,7 +138,7 @@ export const Icon = {
 
 // Icon and label for each screen that can sit on the bottom bar.
 export const NAV_ICONS = {
-  health: Icon.waves, plan: Icon.tip, history: Icon.droplet, chat: Icon.chat,
+  health: Icon.waves, plan: Icon.tip, history: Icon.record, chat: Icon.chat,
   shed: Icon.droplet, shop: Icon.check, costs: Icon.calendar, fixer: Icon.tip,
   schedule: Icon.calendar, setup: Icon.settings, equipment: Icon.equipment, profile: Icon.user,
 };

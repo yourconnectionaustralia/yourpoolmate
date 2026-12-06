@@ -1,8 +1,9 @@
 // The phone's bottom bar: three places the owner chooses, with Test fixed
 // in the middle and More fixed on the right. Slots are [left, second, right].
+// Default (Dec 2026): Today, History, Test, Ask Mate, More.
 
 export const NAV_OPTIONS = [
-  { view: 'health',    label: 'Home',      long: 'Home (Health Score)' },
+  { view: 'health',    label: 'Today',     long: 'Today (swim call and Health Score)' },
   { view: 'plan',      label: 'Plan',      long: 'Plan' },
   { view: 'history',   label: 'History',   long: 'History (chemistry log)' },
   { view: 'chat',      label: 'Ask Mate',  long: 'Ask Mate' },
@@ -16,7 +17,7 @@ export const NAV_OPTIONS = [
   { view: 'profile',   label: 'Profile',   long: 'Profile' },
 ];
 
-export const DEFAULT_NAV = ['health', 'plan', 'history'];
+export const DEFAULT_NAV = ['health', 'history', 'chat'];
 export const SLOT_COUNT = 3;
 
 const known = new Set(NAV_OPTIONS.map((o) => o.view));

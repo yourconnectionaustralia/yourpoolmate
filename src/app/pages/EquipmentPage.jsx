@@ -129,7 +129,7 @@ export function EquipmentPage({ equipment, onAdd, onUpdate, onDelete, autoOpenAd
                     <button
                       className="btn btn-ghost btn-sm"
                       onClick={() => onDelete(item.id)}
-                      style={{ fontSize: 17, color: '#e05555' }}
+                      style={{ fontSize: 17, color: 'var(--red)' }}
                     >
                       Remove
                     </button>

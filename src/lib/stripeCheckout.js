@@ -140,8 +140,8 @@ export function offerCopy(pricing) {
       priceNote: 'Checking the price on your account…',
       expiredBody:
         "You've had 30 days to see what Your Pool Mate can do. Keep your Health Score, dosing guide, and warranty record.",
-      claimLabel: 'Continue to checkout',
-      profileLabel: 'Continue to checkout',
+      claimLabel: 'Join Your Pool Mate',
+      profileLabel: 'Join Your Pool Mate',
       profileDetail: null,
       footnote: 'First 300 members: $79 AUD lifetime · then $49/year AUD',
     }
@@ -156,8 +156,8 @@ export function offerCopy(pricing) {
       priceNote: 'AUD · one-off · yours forever',
       expiredBody:
         "You've had 30 days to see what Your Pool Mate can do. Keep going — claim founding access at the lowest price we'll ever offer.",
-      claimLabel: 'Claim founding access',
-      profileLabel: `Claim founding access — $${price}`,
+      claimLabel: 'Become a founding member',
+      profileLabel: `Become a founding member — $${price}`,
       profileDetail: `Your founding place is $${price} AUD, once — lifetime access.`,
       footnote: 'Founding access is a one-off payment, locked to your account at signup.',
     }
@@ -170,8 +170,8 @@ export function offerCopy(pricing) {
     priceNote: 'AUD · per year · cancel any time',
     expiredBody:
       "You've had 30 days to see what Your Pool Mate can do. Keep your Health Score, dosing guide, and warranty record.",
-    claimLabel: `Continue for $${price} a year`,
-    profileLabel: `Continue — $${price} a year`,
+    claimLabel: `Join for $${price} a year`,
+    profileLabel: `Join — $${price} a year`,
     profileDetail: `When your trial ends, access continues at $${price} AUD a year.`,
     footnote: `Your account continues at $${price} AUD a year. Founding lifetime places are the first 300 members only.`,
   }

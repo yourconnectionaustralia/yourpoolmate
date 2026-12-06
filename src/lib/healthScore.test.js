@@ -69,7 +69,8 @@ test('live app greets only on the Health Score header and softens vinyl calcium'
   const app = appSource();
   const chart = readFileSync(new URL('../components/WaterTrendChart.jsx', import.meta.url), 'utf8');
 
-  const headers = app.match(/<p className="page-title">\{greeting\}<\/p>\s*<h1 className="page-title">Health Score<\/h1>/g);
+  // A small greeting above the swim call, on both the scored and empty home screens.
+  const headers = app.match(/<p className="home-greeting">\{greeting\}<\/p>/g);
   assert.equal(headers?.length, 2);
   assert.match(app, /function formatRelative[\s\S]*?function melbourneGreeting/);
   assert.match(app, /<h1 className="page-title">Water Tests<\/h1>/);
@@ -83,6 +84,7 @@ test('live app greets only on the Health Score header and softens vinyl calcium'
   assert.match(plan, /includeCalciumInActions\(statuses\[key\], ctx\.surface\)/);
   assert.match(app, /calculateScore\(data, pool\?\.sanitiser, saltRange, pool\?\.surface, \{ hasCover: pool\?\.hasCover \}\)/);
   assert.match(app, /Enter Test Results/);
+  assert.match(app, /Read my test strip/);
   assert.match(app, /Scan test results/);
   assert.match(app, /Speak results/);
   assert.match(chart, /idealLabel: calciumBand\.target/);

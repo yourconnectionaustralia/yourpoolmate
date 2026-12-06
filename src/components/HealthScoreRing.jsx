@@ -1,20 +1,22 @@
 // File: src/components/HealthScoreRing.jsx
 import styles from './HealthScoreRing.module.css'
+import { SCORE_COLOURS, SCORE_TEXT, scoreStatus } from '../lib/scoreStatus.js'
 
 const SIZE = 200
 const STROKE = 14
 const RADIUS = (SIZE - STROKE) / 2
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
+const RING_BG = { good: '#E8F6F0', warn: '#FBF2DF', critical: '#FCEFEE', none: '#F4F8FA' }
+
+// Same scale and colours as the home screen ring (src/lib/scoreStatus.js).
 function getStatus(score) {
-  if (score === null || score === undefined) return { label: '—', color: '#9FB2BA', bg: '#F4F8FA' }
-  if (score >= 80) return { label: 'Great', color: '#0E7D5B', bg: '#E8F6F0' }
-  if (score >= 60) return { label: 'Needs attention', color: '#915908', bg: '#FBF2DF' }
-  return { label: 'Act now', color: '#C0392B', bg: '#FCEFEE' }
+  const { tone, label } = scoreStatus(score)
+  return { label, stroke: SCORE_COLOURS[tone], color: SCORE_TEXT[tone], bg: RING_BG[tone] }
 }
 
 export default function HealthScoreRing({ score }) {
-  const { label, color, bg } = getStatus(score)
+  const { label, stroke, color, bg } = getStatus(score)
   const pct = score !== null && score !== undefined ? score / 100 : 0
   const dash = pct * CIRCUMFERENCE
 
@@ -43,7 +45,7 @@ export default function HealthScoreRing({ score }) {
             cy={SIZE / 2}
             r={RADIUS}
             fill="none"
-            stroke={color}
+            stroke={stroke}
             strokeWidth={STROKE}
             strokeLinecap="round"
             strokeDasharray={`${dash} ${CIRCUMFERENCE}`}

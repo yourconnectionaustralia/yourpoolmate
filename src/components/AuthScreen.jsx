@@ -86,7 +86,7 @@ function AuthLayout({ children }) {
           <ul className={styles.brandProps}>
             <li>Know your pool's health at a glance</li>
             <li>Exactly what chemicals to add, and how much</li>
-            <li>Timestamped records that protect your pool warranty</li>
+            <li>Timestamped records, the kind pool warranties ask for</li>
             <li>Scan your pool shop test and it fills itself in</li>
           </ul>
           <p className={styles.brandNote}>30 days free. No credit card.</p>
@@ -617,7 +617,7 @@ export default function AuthScreen() {
             </li>
             <li className={styles.prop}>
               <span className={styles.propIcon}><PoolIcon name="clipboard" size={20} /></span>
-              <span>Protect your pool warranty with timestamped records</span>
+              <span>Keeps the timestamped records pool warranties ask for</span>
             </li>
             <li className={styles.prop}>
               <span className={styles.propIcon}><PoolIcon name="camera" size={20} /></span>

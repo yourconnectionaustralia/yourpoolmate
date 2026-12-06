@@ -8,6 +8,7 @@
 // another that is already open.
 import { Component, Suspense } from 'react'
 import { Skeleton, SkeletonText } from '../../components/Skeleton.jsx'
+import { WaveMark } from '../visuals.jsx'
 
 function PageLoading() {
   return (
@@ -22,7 +23,7 @@ function PageLoading() {
 }
 
 function PopupLoading() {
-  return <div className="save-problem screen-wait-toast" role="status">Opening…</div>
+  return <div className="save-problem screen-wait-toast" role="status"><WaveMark size={22} moving /> Opening…</div>
 }
 
 export class ScreenBoundary extends Component {

@@ -96,8 +96,8 @@ test('get_pricing result drives founding vs annual copy without a client plan', 
   assert.equal(founding.calls[0].options.body.action, 'get_pricing')
   assert.equal(founding.calls[0].options.body.plan, undefined)
   const foundingCopy = offerCopy(foundingPricing)
-  assert.equal(foundingCopy.claimLabel, 'Claim founding access')
-  assert.equal(foundingCopy.profileLabel, 'Claim founding access — $79')
+  assert.equal(foundingCopy.claimLabel, 'Become a founding member')
+  assert.equal(foundingCopy.profileLabel, 'Become a founding member — $79')
   assert.equal(foundingCopy.priceLabel, '$79')
 
   const annual = fakeClient(async () => ({
@@ -106,8 +106,8 @@ test('get_pricing result drives founding vs annual copy without a client plan', 
   }))
   const annualCopy = offerCopy(await fetchCheckoutPricing(annual))
   assert.equal(annualCopy.founding, false)
-  assert.equal(annualCopy.claimLabel, 'Continue for $49 a year')
-  assert.equal(annualCopy.profileLabel, 'Continue — $49 a year')
+  assert.equal(annualCopy.claimLabel, 'Join for $49 a year')
+  assert.equal(annualCopy.profileLabel, 'Join — $49 a year')
   assert.equal(annualCopy.claimLabel.includes('founding'), false)
 })
 
@@ -120,7 +120,7 @@ test('pricing failure stays price-neutral so checkout can still start', async ()
   const copy = offerCopy(null)
   assert.equal(copy.known, false)
   assert.equal(copy.priceLabel, null)
-  assert.equal(copy.claimLabel, 'Continue to checkout')
+  assert.equal(copy.claimLabel, 'Join Your Pool Mate')
 })
 
 test('live App.jsx founding CTAs call create_session, not the marketing hash', () => {

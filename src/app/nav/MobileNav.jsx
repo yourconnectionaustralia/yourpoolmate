@@ -19,7 +19,8 @@ export function MobileNav({ activeView, onNav, pendingActions, onMore, onLogTest
       >
         <span className="mobile-nav-icon">{NAV_ICONS[view]}</span>
         <span className="mobile-nav-label">{opt?.label ?? view}</span>
-        {view === 'plan' && pendingActions > 0 && (
+        {/* Plan steps waiting: on Plan if it is on the bar, otherwise on Today. */}
+        {(view === 'plan' || (view === 'health' && !nav.includes('plan'))) && pendingActions > 0 && (
           <span className="mobile-nav-badge">{pendingActions}</span>
         )}
       </button>
@@ -31,13 +32,13 @@ export function MobileNav({ activeView, onNav, pendingActions, onMore, onLogTest
       {slot(nav[0])}
       {slot(nav[1])}
 
-      {/* Centre CTA — Test Water */}
+      {/* Centre CTA: log a test (opens the test strip reader first) */}
       <button
         className={`mobile-nav-item mobile-nav-cta ${activeView === 'tests' ? 'active' : ''}`}
         onClick={onLogTest}
         data-tour="tests"
       >
-        <span className="mobile-nav-cta-icon">+</span>
+        <span className="mobile-nav-cta-icon" aria-hidden="true">{Icon.testTube}</span>
         <span className="mobile-nav-label">Test</span>
       </button>
 

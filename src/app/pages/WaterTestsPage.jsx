@@ -5,6 +5,7 @@ import PoolLookQuestion from '../../components/PoolLookQuestion.jsx';
 import PoolStateQuestions from '../../components/PoolStateQuestions.jsx';
 import { fmtReading, formatDate } from '../helpers.js';
 import { Icon } from '../icons.jsx';
+import { WaveMark } from '../visuals.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // WATER TESTS PAGE
@@ -51,35 +52,43 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
 
   // Core fields, plus salt for salt/mineral pools, plus optional advanced fields.
   const formFields = [
-    { key: 'freeChlor',       label: 'Free chlorine',    unit: 'ppm', placeholder: '1.0–3.0', group: 'main' },
-    { key: 'pH',              label: 'pH',               unit: '',    placeholder: '7.2–7.6', group: 'main' },
-    { key: 'alkalinity',      label: 'Total alkalinity', unit: 'ppm', placeholder: '80–120', group: 'main' },
-    ...(saltPool ? [{ key: 'salt', label: 'Salt', unit: 'ppm', placeholder: saltRange ? `${saltRange.lo}–${saltRange.hi}` : '3000–5000', group: 'main' }] : []),
-    { key: 'cyanuricAcid',    label: 'Cyanuric acid',    unit: 'ppm', placeholder: '30–50', group: 'kit' },
-    { key: 'calciumHardness', label: 'Calcium hardness', unit: 'ppm', placeholder: '200–400', group: 'kit' },
-    { key: 'totalChlor', label: 'Total chlorine', unit: 'ppm', placeholder: 'optional', group: 'extra' },
-    { key: 'phosphates', label: 'Phosphates', unit: 'ppb', placeholder: 'optional', group: 'extra' },
-    { key: 'tds',        label: 'Total dissolved solids', unit: 'ppm', placeholder: 'optional', group: 'extra' },
+    { key: 'freeChlor',       label: 'Free chlorine',    unit: 'ppm', aim: '1–3 ppm', group: 'main' },
+    { key: 'pH',              label: 'pH',               unit: '',    aim: '7.2–7.6', group: 'main' },
+    { key: 'alkalinity',      label: 'Total alkalinity', unit: 'ppm', aim: '80–120 ppm', group: 'main' },
+    ...(saltPool ? [{ key: 'salt', label: 'Salt', unit: 'ppm', aim: saltRange ? `${saltRange.lo.toLocaleString('en-AU')}–${saltRange.hi.toLocaleString('en-AU')} ppm` : '3,000–5,000 ppm', group: 'main' }] : []),
+    { key: 'cyanuricAcid',    label: 'Cyanuric acid',    unit: 'ppm', aim: '30–50 ppm', group: 'kit' },
+    { key: 'calciumHardness', label: 'Calcium hardness', unit: 'ppm', aim: '200–400 ppm', group: 'kit' },
+    { key: 'totalChlor', label: 'Total chlorine', unit: 'ppm', aim: 'Optional', group: 'extra' },
+    { key: 'phosphates', label: 'Phosphates', unit: 'ppb', aim: 'Optional', group: 'extra' },
+    { key: 'tds',        label: 'Total dissolved solids', unit: 'ppm', aim: 'Optional', group: 'extra' },
   ];
   // Three short groups instead of one long grid: the readings every test has,
   // the two most strips and kits add, then the rarely-tested extras folded away.
   const fieldsIn = (group) => formFields.filter((f) => f.group === group);
   const mainFields = fieldsIn('main');
   const mainDone = mainFields.filter((f) => form[f.key] !== '').length;
+  // One reading per row: label and target on the left, the box on the right.
+  // The target is printed under the label, never as grey text in the box,
+  // where it can read as a value already filled in (bright sun, older eyes).
   const fieldGrid = (fields) => (
-    <div className="test-form-grid">
+    <div className="test-form-list">
       {fields.map(f => (
-        <div key={f.key} className="input-group">
-          <label className="input-label" htmlFor={`test-${f.key}`}>{f.label}{f.unit ? ` (${f.unit})` : ''}</label>
-          <input
-            id={`test-${f.key}`}
-            className="input"
-            type="number"
-            inputMode="decimal"
-            placeholder={f.placeholder}
-            value={form[f.key]}
-            onChange={e => setForm(v => ({ ...v, [f.key]: e.target.value }))}
-          />
+        <div key={f.key} className="test-field">
+          <label className="input-label" htmlFor={`test-${f.key}`}>
+            {f.label}
+            <span className="test-field-aim">{f.aim === 'Optional' ? 'Optional' : `Aim for ${f.aim}`}</span>
+          </label>
+          <div className="test-field-box">
+            <input
+              id={`test-${f.key}`}
+              className="input"
+              type="number"
+              inputMode="decimal"
+              value={form[f.key]}
+              onChange={e => setForm(v => ({ ...v, [f.key]: e.target.value }))}
+            />
+            {f.unit && <span className="test-field-unit" aria-hidden="true">{f.unit}</span>}
+          </div>
         </div>
       ))}
     </div>
@@ -124,26 +133,35 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
   return (
     <div>
       <h1 className="page-title">Water Tests</h1>
-      <p className="page-subtitle">Enter a test, read a test strip, scan a printout, or speak the readings</p>
+      <p className="page-subtitle">Log a test. Every one is saved to your pool's record.</p>
 
-      {/* Actions row */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
-        <button className="btn btn-primary" onClick={() => setShowForm(true)}>
-          Enter Test Results
-        </button>
-        <button className="btn btn-ghost" onClick={onScanStrip}>
-          <span style={{ display: 'inline-flex' }}>{Icon.camera}</span>
-          Read my test strip
-        </button>
-        <button className="btn btn-ghost" onClick={onScanTest}>
-          <span style={{ display: 'inline-flex' }}>{Icon.camera}</span>
+      {/* The test strip reader is the default way in (the Test button opens it
+          straight away). A pool shop printout and speaking the readings sit
+          under it, then typing them in. */}
+      <button className="log-hero" onClick={onScanStrip}>
+        <span className="log-hero-icon" aria-hidden="true">{Icon.camera}</span>
+        <span>
+          <span className="log-hero-title">Read my test strip</span>
+          <span className="log-hero-sub">Dip, then photograph it next to the bottle. You check the readings before saving.</span>
+        </span>
+      </button>
+      <div className="log-ways">
+        <button className="log-way" onClick={onScanTest}>
+          {Icon.camera}
           Scan test results
+          <span className="test-field-aim">From a pool shop printout</span>
         </button>
-        <button className="btn btn-ghost" onClick={onSpeakTest}>
-          <span style={{ display: 'inline-flex' }}>{Icon.mic}</span>
+        <button className="log-way" onClick={onSpeakTest}>
+          {Icon.mic}
           Speak results
+          <span className="test-field-aim">Say each reading out loud</span>
         </button>
       </div>
+      {!showForm && (
+        <button className="btn btn-ghost btn-block" style={{ marginBottom: 20 }} onClick={() => setShowForm(true)}>
+          Enter Test Results by typing
+        </button>
+      )}
 
       {/* Log form */}
       {showForm && (
@@ -175,9 +193,7 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
               disabled={submitting || !look || !waterLevel || !coverState}
             >
               {submitting ? (
-                <span className="dot-loader">
-                  <span/><span/><span/>
-                </span>
+                <WaveMark size={22} tone="white" moving />
               ) : 'Save reading'}
             </button>
           </div>

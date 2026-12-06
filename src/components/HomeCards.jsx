@@ -5,12 +5,15 @@
 // low, and the owner's pinned shortcuts.
 
 import { useState } from 'react';
+import { CollapseButton, useCollapsed } from '../app/collapse.jsx';
 import { doseLabel, isBuyable } from '../lib/plan.js';
 import { periodWindow, scoreSummary, spendTotal, spendBuckets, formatAud, productName } from '../lib/shed.js';
 
-const SWIM_PILL = { good: 'Swim-ready', wait: 'Hold off', stale: 'Test first', unknown: 'Test first' };
+export const SWIM_PILL = { good: 'Swim-ready', wait: 'Hold off', stale: 'Test first', unknown: 'Test first' };
 
-export function SwimCall({ plan, next, doneCount, done = {}, skipped = {}, passed = {}, shopCount, onAdded, onOpenPlan, onOpenShop, onLogTest }) {
+// showHeader false: the home screen draws the pill, title and detail itself,
+// beside the score ring, and this renders only the next step.
+export function SwimCall({ plan, next, doneCount, done = {}, skipped = {}, passed = {}, shopCount, onAdded, onOpenPlan, onOpenShop, onLogTest, showHeader = true }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const option = next?.options[0];
@@ -30,9 +33,13 @@ export function SwimCall({ plan, next, doneCount, done = {}, skipped = {}, passe
 
   return (
     <div className="swim-call">
-      <span className={`swim-pill swim-pill-${tone}`}>{SWIM_PILL[tone] ?? 'Test first'}</span>
-      <h2 className="swim-title">{plan.swim.title}</h2>
-      <p className="swim-detail">{plan.swim.detail}</p>
+      {showHeader && (
+        <>
+          <span className={`swim-pill swim-pill-${tone}`}>{SWIM_PILL[tone] ?? 'Test first'}</span>
+          <h2 className="swim-title">{plan.swim.title}</h2>
+          <p className="swim-detail">{plan.swim.detail}</p>
+        </>
+      )}
 
       {next && option ? (
         <div className="swim-next">
@@ -48,7 +55,7 @@ export function SwimCall({ plan, next, doneCount, done = {}, skipped = {}, passe
               </div>
             </div>
           )}
-          <p className="swim-next-label">Next · {next.action}</p>
+          <p className="swim-next-label">{showHeader ? 'Next · ' : 'Your next step · '}{next.action}</p>
           {(plan.beforeYouAdd ?? []).map((w) => (
             <p key={w} className="swim-detail">{w}</p>
           ))}
@@ -94,6 +101,7 @@ function Change({ delta, goodWhen, label }) {
 }
 
 export function ThirtyDays({ tests, events, onOpen }) {
+  const [collapsed, toggle] = useCollapsed('thirty-days');
   if (!tests.length) return null;
   const now = new Date();
   const { current, previous } = periodWindow('30d', 0, now);
@@ -102,12 +110,17 @@ export function ThirtyDays({ tests, events, onOpen }) {
   const before = spendTotal(events, previous);
   const buckets = spendBuckets(events, '30d', current);
   const max = Math.max(1, ...buckets.map((b) => b.doses));
+  // One test and no doses repeats the score above: nothing to show yet.
+  if (score.tests < 2 && spend.doses === 0) return null;
+  const hasDoses = spend.doses > 0;
   return (
     <section className="card-section teaser" aria-labelledby="teaser-title">
       <div className="teaser-head">
         <h2 id="teaser-title" className="plan-h2">Last 30 days</h2>
-        <button className="link-btn" onClick={() => onOpen('history')}>Chemistry log</button>
+        {!collapsed && <button className="link-btn" onClick={() => onOpen('history')}>Chemistry log</button>}
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="Last 30 days" controls="teaser-body" />
       </div>
+      {!collapsed && (<div id="teaser-body">
       <div className="teaser-grid">
         <div>
           <p className="teaser-label">Average score</p>
@@ -116,13 +129,13 @@ export function ThirtyDays({ tests, events, onOpen }) {
             ? <Change delta={score.change} goodWhen="up" label="30 days before" />
             : <p className="teaser-change">{score.tests} test{score.tests === 1 ? '' : 's'}</p>}
         </div>
-        <div>
-          <p className="teaser-label">Doses added</p>
-          <p className="teaser-number">{spend.doses}</p>
-          {spend.doses > 0
-            ? <Change delta={spend.doses - before.doses} goodWhen="down" label="30 days before" />
-            : <p className="teaser-change">Mark doses on the plan to see them here.</p>}
-        </div>
+        {hasDoses && (
+          <div>
+            <p className="teaser-label">Doses added</p>
+            <p className="teaser-number">{spend.doses}</p>
+            <Change delta={spend.doses - before.doses} goodWhen="down" label="30 days before" />
+          </div>
+        )}
       </div>
       {spend.aud > 0 && (
         <p className="teaser-spend">
@@ -130,26 +143,40 @@ export function ThirtyDays({ tests, events, onOpen }) {
           <button className="link-btn" onClick={() => onOpen('costs')}>Costs</button>
         </p>
       )}
-      <div className="teaser-bars" aria-hidden="true">
-        {buckets.map((b, i) => (
-          <span key={b.label} className={i === buckets.length - 1 ? 'is-now' : ''} style={{ height: `${b.doses > 0 ? Math.max(10, (b.doses / max) * 100) : 5}%` }} />
-        ))}
-      </div>
-      <p className="plan-small">Doses you marked as added, week by week.</p>
+      {hasDoses && (
+        <>
+          <div className="teaser-bars" aria-hidden="true">
+            {buckets.map((b, i) => (
+              <span key={b.label} className={i === buckets.length - 1 ? 'is-now' : ''} style={{ height: `${b.doses > 0 ? Math.max(10, (b.doses / max) * 100) : 5}%` }} />
+            ))}
+          </div>
+          <p className="plan-small">Doses you marked as added, week by week.</p>
+        </>
+      )}
+      </div>)}
     </section>
   );
 }
 
 export function ThisMonth({ climate, pumpHours, volumeL, turnover }) {
+  const [collapsed, toggle] = useCollapsed('this-month');
   return (
     <section className="card-section this-month" aria-label="This month">
-      <h2 className="plan-h2">{climate.summary}</h2>
+      <div className="section-head">
+        <div>
+          <p className="section-eyebrow">This month</p>
+          <h2 className="plan-h2">{climate.summary}</h2>
+        </div>
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="This month" controls="this-month-body" />
+      </div>
+      {!collapsed && (<div id="this-month-body">
       <p>{climate.advice}</p>
       <p>
         {climate.season} pump run: <strong>{pumpHours ? `${pumpHours} hours (yours)` : climate.pumpHours}</strong>
         {volumeL > 0 && turnover > 0 ? `. One turnover of your pool takes about ${turnover} hours at a typical 200 L a minute.` : '.'}
       </p>
       <p className="plan-small">{climate.sourceNote}</p>
+      </div>)}
     </section>
   );
 }
@@ -208,7 +235,8 @@ export const SHORTCUTS = [
   { view: 'profile', title: 'Profile', hint: 'Membership, reminders, data' },
 ];
 
-export const DEFAULT_PINS = ['shed', 'shop', 'fixer'];
+// Plan is first: it is no longer on the default bottom bar (Dec 2026).
+export const DEFAULT_PINS = ['plan', 'shed', 'shop'];
 export const PIN_CAP = 6;
 
 export function cleanPins(pins) {

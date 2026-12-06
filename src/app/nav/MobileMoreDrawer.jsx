@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { SHORTCUTS } from '../../components/HomeCards.jsx';
 import { SEASONAL_TIPS_LABEL } from '../data/season.js';
 import { Icon } from '../icons.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // MOBILE MORE DRAWER (slide-up sheet)
 // ─────────────────────────────────────────────────────────────────
-export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedback, feedbackNoteCount = 0, pins = [], onTogglePin, pinNotice, shopCount = 0, nav = [], onEditNav, onSignOut }) {
+// A light sheet (Dec 2026): same white as the app, no pin stars. The bottom
+// bar and Today's shortcuts are chosen in Profile → Layout.
+export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedback, feedbackNoteCount = 0, shopCount = 0, pendingActions = 0, nav = [], onSignOut }) {
   const sheetRef = useRef(null);
   const grabRef = useRef(null);
 
@@ -82,52 +83,35 @@ export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedbac
   // already on the bottom bar are left out.
   const groups = [
     { title: 'Today', items: [
-      { view: 'health',    icon: Icon.waves,      label: 'Home' },
-      { view: 'plan',      icon: Icon.tip,        label: 'Plan' },
-      { view: 'history',   icon: Icon.droplet,    label: 'History' },
+      { view: 'health',    icon: Icon.waves,      label: 'Today' },
+      { view: 'plan',      icon: Icon.tip,        label: 'Plan', badge: pendingActions },
+      { view: 'history',   icon: Icon.record,     label: 'History' },
       { view: 'chat',      icon: Icon.chat,       label: 'Ask Mate' },
     ] },
     { title: 'Fix and plan ahead', items: [
       { view: 'fixer',     icon: Icon.tip,        label: 'Problem fixer' },
       { view: 'schedule',  icon: Icon.calendar,   label: SEASONAL_TIPS_LABEL },
     ] },
-    { title: 'Chemicals and costs', items: [
-      { view: 'shed',      icon: Icon.droplet,    label: 'My Shed' },
-      { view: 'shop',      icon: Icon.check,      label: 'Shopping list', badge: shopCount },
-      { view: 'costs',     icon: Icon.calendar,   label: 'Costs' },
-    ] },
     { title: 'Your pool', items: [
+      // One place with three tabs: My Shed, Shopping list, Costs.
+      { view: shopCount > 0 ? 'shop' : 'shed', icon: Icon.flask, label: 'Chemicals', badge: shopCount, also: ['shed', 'shop', 'costs'] },
       { view: 'setup',     icon: Icon.settings,  label: 'Pool Setup' },
       { view: 'equipment', icon: Icon.equipment,  label: 'Equipment' },
     ] },
   ]
-    .map((g) => ({ ...g, items: g.items.filter((it) => !nav.includes(it.view)) }))
+    .map((g) => ({ ...g, items: g.items.filter((it) => !(it.also ?? [it.view]).every((v) => nav.includes(v))) }))
     .filter((g) => g.items.length > 0);
-  const pinnable = new Set(SHORTCUTS.map((x) => x.view));
   const row = (item) => (
-    <div key={item.view} className="mobile-drawer-row">
-      <button
-        className={`mobile-drawer-item ${activeView === item.view ? 'active' : ''}`}
-        onClick={() => { onNav(item.view); onClose(); }}
-        data-tour={`drawer-${item.view}`}
-      >
-        <span className="mobile-drawer-icon">{item.icon}</span>
-        <span>{item.label}</span>
-        {item.badge > 0 && <span className="mobile-drawer-badge">{item.badge}</span>}
-      </button>
-      {onTogglePin && pinnable.has(item.view) && (
-        <button
-          type="button"
-          className={`pin-toggle${pins.includes(item.view) ? ' is-on' : ''}`}
-          aria-pressed={pins.includes(item.view)}
-          aria-label={`${pins.includes(item.view) ? 'Unpin' : 'Pin'} ${item.label} ${pins.includes(item.view) ? 'from' : 'to'} Home`}
-          onClick={() => onTogglePin(item.view, item.label)}
-        >
-          <span className="pin-star" aria-hidden="true">{pins.includes(item.view) ? '★' : '☆'}</span>
-          <span className="pin-word">{pins.includes(item.view) ? 'On Home' : 'Pin'}</span>
-        </button>
-      )}
-    </div>
+    <button
+      key={item.view}
+      className={`mobile-drawer-item ${(item.also ?? [item.view]).includes(activeView) ? 'active' : ''}`}
+      onClick={() => { onNav(item.view); onClose(); }}
+      data-tour={`drawer-${item.view}`}
+    >
+      <span className="mobile-drawer-icon">{item.icon}</span>
+      <span>{item.label}</span>
+      {item.badge > 0 && <span className="mobile-drawer-badge">{item.badge}</span>}
+    </button>
   );
 
   return (
@@ -143,24 +127,8 @@ export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedbac
             {g.items.map(row)}
           </section>
         ))}
-        <p className="mobile-drawer-note" role="status">
-          {pinNotice || 'Tap ☆ to put a shortcut on your Health Score page.'}
-          {pinNotice && pins.length > 0 && !/Unpin one/.test(pinNotice) && (
-            <button type="button" className="mobile-drawer-note-link" onClick={() => { onNav('health'); onClose(); }}>See Home</button>
-          )}
-        </p>
         <h2 className="mobile-drawer-heading">Account</h2>
         {!nav.includes('profile') && row({ view: 'profile', icon: Icon.user, label: 'Profile' })}
-        {onEditNav && (
-          <button
-            type="button"
-            className="mobile-drawer-item"
-            onClick={() => { onClose(); onEditNav(); }}
-          >
-            <span className="mobile-drawer-icon">{Icon.sliders}</span>
-            <span>Change bottom bar</span>
-          </button>
-        )}
         <button
           className="mobile-drawer-item"
           onClick={() => { onClose(); onHelp?.(); }}

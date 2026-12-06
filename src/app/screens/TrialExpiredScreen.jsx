@@ -1,48 +1,84 @@
-import { PoolIcon } from '../../components/PoolIcon.jsx';
+import { useEffect, useState } from 'react';
 import { offerCopy } from '../../lib/stripeCheckout.js';
 import { CheckoutButton, CheckoutReturnNote } from '../checkout/Checkout.jsx';
+import { WaveLoader, WaveMark } from '../visuals.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // TRIAL EXPIRED BLOCK SCREEN
 // ─────────────────────────────────────────────────────────────────
-export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut }) {
+// Still a hard block: no "remind me later". What changed (Dec 2026): the
+// owner's own record leads, because that is the reason to keep going; the
+// price shows as "checking" with the wave, never as a dash; and the founding
+// wording follows the copy rules ("Become a founding member").
+
+// Weeks from the first test to the last, at least one.
+function weeksOfHistory(tests) {
+  if (!tests.length) return 0;
+  const times = tests.map((t) => +new Date(t.createdAt)).filter(Number.isFinite);
+  if (!times.length) return 0;
+  const span = Math.max(...times) - Math.min(...times);
+  return Math.max(1, Math.round(span / (7 * 86400000)));
+}
+
+export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests = [], lastScore = null }) {
   const copy = offerCopy(pricing);
+  const weeks = weeksOfHistory(tests);
+  const kind = copy.founding ? 'Founding member' : 'Membership';
+  // If the price check doesn't answer in a few seconds (offline, a slow
+  // network), stop showing "checking" and give the general offer instead.
+  // Checkout still works: the server decides the price.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (copy.priceLabel) return undefined;
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [copy.priceLabel]);
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'var(--gray-bg)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 24,
-    }}>
-      <div className="card-elevated" style={{ maxWidth: 440, width: '100%', padding: '48px 40px', textAlign: 'center' }}>
+    <div className="paywall">
+      <div className="paywall-inner">
+        <div className="paywall-brand">
+          <WaveMark size={30} />
+          Your Pool Mate
+        </div>
         <CheckoutReturnNote status={checkoutReturn} />
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16, color: 'var(--blue)' }}>
-          <PoolIcon name="swimmer" size={44} />
-        </div>
-        <h2 style={{ fontFamily: 'var(--font-read)', fontSize: 24, fontWeight: 400, color: 'var(--black)', marginBottom: 12 }}>
-          Your free trial has ended
-        </h2>
-        <p style={{ fontSize: 17, color: 'var(--gray-mid)', lineHeight: 'var(--lh-body)', marginBottom: 28 }}>
-          {copy.expiredBody}
+
+        <h1>Keep your pool's record going</h1>
+        <p className="paywall-lede">
+          Your 30 free days are up.{tests.length > 0 ? " Here's what you've built so far." : ' Join to keep your Health Score, dosing plan and records.'}
         </p>
-        <div style={{ background: 'var(--water-pale)', borderRadius: 'var(--r-sm)', padding: '16px 20px', marginBottom: 24 }}>
-          <div style={{ fontFamily: 'var(--font-read)', fontSize: 36, fontWeight: 400, color: 'var(--black)' }}>
-            {copy.priceLabel || '—'}
+
+        {tests.length > 0 && (
+          <div className="paywall-record">
+            <div><b>{tests.length}</b><span>{tests.length === 1 ? 'test' : 'tests'}</span></div>
+            <div><b>{weeks} {weeks === 1 ? 'wk' : 'wks'}</b><span>of history</span></div>
+            <div><b>{lastScore ?? '—'}</b><span>last score</span></div>
           </div>
-          <div style={{ fontSize: 17, color: 'var(--gray-mid)' }}>{copy.priceNote}</div>
+        )}
+
+        <div className="paywall-offer">
+          <p className="paywall-offer-kind">{kind}</p>
+          {copy.priceLabel ? (
+            <>
+              <p className="paywall-price">{copy.priceLabel}</p>
+              <p className="paywall-price-note">{copy.priceNote}</p>
+            </>
+          ) : slow ? (
+            <p className="paywall-price-note">Your price is confirmed at checkout.</p>
+          ) : (
+            <div className="paywall-checking"><WaveLoader size={26} label="Checking the price on your account…" /></div>
+          )}
+          <CheckoutButton
+            block
+            label={copy.claimLabel}
+            className="btn btn-primary"
+            style={{ width: '100%' }}
+          />
         </div>
-        <CheckoutButton
-          block
-          label={copy.claimLabel}
-          className="btn btn-primary"
-          style={{ width: '100%', marginBottom: 10 }}
-        />
-        <div style={{ fontSize: 17, color: 'var(--gray-light)', marginTop: 10 }}>
-          {copy.footnote}
-        </div>
-        <button type="button" className="btn btn-ghost" onClick={onSignOut} style={{ marginTop: 16, minHeight: 44 }}>
+        <p className="paywall-foot">{copy.footnote}</p>
+        <p className="paywall-foot">Prices in AUD. Secure payment with Stripe.</p>
+
+        <button type="button" className="btn btn-ghost paywall-signout" onClick={onSignOut}>
           Sign out
         </button>
       </div>

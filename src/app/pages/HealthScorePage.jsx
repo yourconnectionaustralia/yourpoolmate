@@ -6,10 +6,11 @@ import { scoreChange } from '../../lib/scoreChange.js';
 import { testPrompt } from '../../lib/testPrompt.js';
 import { retestPrompt } from '../../lib/doseLog.js';
 import { turnoverHours } from '../../lib/plan.js';
-import { LowStock, Shortcuts, SwimCall, ThirtyDays, ThisMonth, ToBuy } from '../../components/HomeCards.jsx';
+import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, ThisMonth, ToBuy } from '../../components/HomeCards.jsx';
 import { fmtReading, formatRelative, melbourneGreeting } from '../helpers.js';
 import { Icon } from '../icons.jsx';
 import { HealthScoreRing } from '../visuals.jsx';
+import { CollapseButton, useCollapsed } from '../collapse.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // HEALTH SCORE PAGE
@@ -23,6 +24,72 @@ function useHomeGreeting(user) {
     return () => clearInterval(id);
   }, []);
   return melbourneGreeting(user, now);
+}
+
+// One card for the two "I'm stuck" ways out, instead of two separate links.
+function NeedAHand({ onOpenFixer, onOpen }) {
+  const [collapsed, toggle] = useCollapsed('need-a-hand');
+  return (
+    <section className="card hand-card" aria-labelledby="hand-title">
+      <div className="section-head">
+        <h2 id="hand-title">Need a hand?</h2>
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="Need a hand" controls="hand-body" />
+      </div>
+      {!collapsed && (<div id="hand-body">
+      <button className="hand-row" onClick={onOpenFixer}>
+        <span className="hand-row-title">Water looking off?</span>
+        <span className="hand-row-sub">Green, cloudy, stinging eyes, foam or stains: open the problem fixer.</span>
+      </button>
+      <button className="hand-row" onClick={() => onOpen('chat')}>
+        <span className="hand-row-title">Ask Mate</span>
+        <span className="hand-row-sub">Plain-English answers that know your pool's litres and readings.</span>
+      </button>
+      </div>)}
+    </section>
+  );
+}
+
+const STATE_TAG = { low: 'Low', high: 'High' };
+
+// Readings as compact rows. Anything off target is always in view; the
+// readings in range fold into one line the owner can open.
+function Readings({ rows, combined, when }) {
+  const [collapsed, toggle] = useCollapsed('readings');
+  const off = rows.filter((r) => r.state === 'low' || r.state === 'high');
+  const rest = rows.filter((r) => r.state !== 'low' && r.state !== 'high');
+  const okNames = rest.filter((r) => r.state === 'ok').map((r) => r.short || r.name);
+  const row = (r) => (
+    <div key={r.key} className="reading-row">
+      <div>
+        <span className="reading-name">{r.name} {fmtReading(r.value, r.unit)}</span>
+        <span className="reading-target">Target {r.target}</span>
+      </div>
+      <span className={`tag ${r.state === 'ok' ? 'tag-good' : r.state === 'none' ? 'tag-neutral' : 'tag-warn'}`}>
+        {r.state === 'ok' ? '✓ Good' : r.state === 'none' ? 'Not tested' : STATE_TAG[r.state]}
+      </span>
+    </div>
+  );
+  return (
+    <section className="card readings-card" aria-labelledby="readings-title">
+      <div className="readings-head">
+        <h2 id="readings-title">{off.length ? `${off.length} reading${off.length === 1 ? '' : 's'} off target` : 'All readings in range'}</h2>
+        <p>{when}</p>
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="readings" controls="readings-body" />
+      </div>
+      {!collapsed && (<div id="readings-body">
+      {off.map(row)}
+      {rest.length > 0 && (off.length > 0 ? (
+        <details className="readings-more">
+          <summary>{okNames.length ? `✓ ${okNames.join(', ')} in range` : `${rest.length} more`}</summary>
+          {rest.map(row)}
+        </details>
+      ) : rest.map(row))}
+      {combined != null && (
+        <p className="plan-small" style={{ marginTop: 8 }}>Combined chlorine (total minus free): {combined} ppm.</p>
+      )}
+      </div>)}
+    </section>
+  );
 }
 
 export function HealthScorePage({
@@ -45,13 +112,14 @@ export function HealthScorePage({
   if (!testData || !plan || emptyTestHeadline(testData, poolProfile?.sanitiser)) {
     return (
       <div>
-        <p className="page-title">{greeting}</p>
-        <h1 className="page-title">Health Score</h1>
-        <p className="page-subtitle">No test logged yet</p>
+        <div className="home-head">
+          <p className="home-greeting">{greeting}</p>
+          <h1 className="page-title">Let's check the water</h1>
+        </div>
         <div className="card">
           <div className="empty-state">
             <div className="empty-state-icon">{Icon.flask}</div>
-            <div className="empty-state-title">Let's check the water</div>
+            <div className="empty-state-title">No test logged yet</div>
             <div className="empty-state-body">
               Clear water can still be short of chlorine. A two-minute test gives you the score, the swim call and a plan in grams and millilitres for your pool.
             </div>
@@ -61,17 +129,14 @@ export function HealthScorePage({
         <ToBuy items={toBuy} onOpen={onOpen} />
         <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
         {/* Green or cloudy before the first test? The fixer works without one. */}
-        <button className="fixer-link" style={{ marginTop: 16 }} onClick={onOpenFixer}>
-          <span className="fixer-link-title">Water looking off?</span>
-          <span className="fixer-link-sub">Green, cloudy, stinging eyes, foam or stains: open the problem fixer.</span>
-        </button>
+        <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
         {thisMonth}
       </div>
     );
   }
 
   const score = plan.score;
-  const offRows = plan.rows.filter((r) => r.state === 'low' || r.state === 'high');
+  const tone = plan.swim.tone;
   // Green ring is 80+. The quiet line only shows when that score has nothing to add.
   const showQuietLine = waterLooksGood(score, plan.steps.length > 0) && plan.swim.tone === 'good';
   // Overdue: a banner with a button. Otherwise a quiet "next test due" line,
@@ -84,14 +149,11 @@ export function HealthScorePage({
 
   return (
     <div>
-      <div className="score-home-header">
-        <p className="page-title">{greeting}</p>
-        <h1 className="page-title">Health Score</h1>
-        {poolLabel && (
-          <p className="page-subtitle">
-            Last test logged {formatRelative(lastTest)} · {poolLabel}
-          </p>
-        )}
+      {/* Small greeting, then straight to the answer: can we swim? */}
+      <div className="home-head">
+        <p className="home-greeting">{greeting}</p>
+        <h1 className="visually-hidden">Today: swim call and Health Score</h1>
+        {poolLabel && <p className="home-pool">Tested {formatRelative(lastTest)} · {poolLabel}</p>}
       </div>
 
       {retest && (
@@ -133,12 +195,20 @@ export function HealthScorePage({
         </div>
       )}
 
-      {/* Score card. The number is centred and is the focus of the screen,
-          with the swim call and the next dose one tap underneath. Local
-          conditions are typical-month averages, labelled as such on the
-          "This month" card — this app does not store or invent weather. */}
-      <div className="card score-hero-card" data-tour="hero">
-        <HealthScoreRing score={score} size={240} />
+      {/* The swim call card. The verdict leads, the score ring sits beside it
+          in the same status colour, and the next dose is one tap below, all in
+          the first screen on a phone. Local conditions are typical-month
+          averages, labelled as such on the "This month" card — this app does
+          not store or invent weather. */}
+      <section className={`card swim-hero swim-hero-${tone}`} data-tour="hero" aria-labelledby="swim-title">
+        <div className="swim-hero-top">
+          <HealthScoreRing score={score} size={104} />
+          <div className="swim-hero-text">
+            <span className={`swim-pill swim-pill-${tone}`}>{SWIM_PILL[tone] ?? 'Test first'}</span>
+            <h2 id="swim-title" className="swim-title">{plan.swim.title}</h2>
+            <p className="swim-detail">{plan.swim.detail}</p>
+          </div>
+        </div>
         {change && (
           <p className={`score-change score-change-${change.tone}`}>
             {change.tone !== 'same' && <span aria-hidden="true">{change.tone === 'up' ? '▲' : '▼'} </span>}
@@ -146,17 +216,7 @@ export function HealthScorePage({
           </p>
         )}
         {showQuietLine && <p className="score-quiet">{goodWaterLine(lastTest)}</p>}
-        {!showQuietLine && <div className="score-headline">{plan.headline}</div>}
         {!showQuietLine && !retest && prompt?.kind === 'upcoming' && <p className="score-next-test">{prompt.text}</p>}
-        <div className="param-tag-row score-hero-tags">
-          {plan.rows.map(r => (
-            <span key={r.key} className={`tag ${r.state === 'ok' ? 'tag-good' : r.state === 'none' ? 'tag-neutral' : 'tag-warn'}`}>
-              {r.state === 'ok' ? '✓ ' : r.state === 'none' ? '? ' : ''}{r.short}
-              {/* The colour says "this one needs a change". Say it for screen readers too. */}
-              {(r.state === 'low' || r.state === 'high') && <span className="visually-hidden"> is {r.state}</span>}
-            </span>
-          ))}
-        </div>
         <SwimCall
           plan={plan}
           next={next}
@@ -169,8 +229,9 @@ export function HealthScorePage({
           onOpenPlan={() => onOpen('plan')}
           onOpenShop={() => onOpen('shop')}
           onLogTest={onLogTest || onLogFirst}
+          showHeader={false}
         />
-      </div>
+      </section>
 
       {/* The swim card already sends them to the list when the plan is only waiting on a shop run. */}
       {(next || shopCount === 0) && <ToBuy items={toBuy} onOpen={onOpen} />}
@@ -193,53 +254,14 @@ export function HealthScorePage({
 
       {reminderOffer}
 
-      <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
+      <Readings rows={plan.rows} combined={plan.combined} when={formatRelative(lastTest)} />
 
-      {/* Readings that need attention, then the full table */}
-      <div className="card-section stack-lg">
-        <div className="eyebrow" style={{ marginBottom: 12 }}>
-          {offRows.length ? `${offRows.length} reading${offRows.length === 1 ? '' : 's'} off target` : 'Water readings — all in range'}
-        </div>
-        <table className="data-table readings-table">
-          <thead>
-            <tr>
-              <th>Reading</th>
-              <th>Result</th>
-              <th>Target</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plan.rows.map(r => (
-              <tr key={r.key}>
-                <td>{r.name}</td>
-                <td style={{ fontWeight: 500, color: 'var(--black)' }}>{fmtReading(r.value, r.unit)}</td>
-                <td className="col-muted">{r.target}</td>
-                <td>
-                  <span className={`tag ${r.state === 'ok' ? 'tag-good' : r.state === 'none' ? 'tag-neutral' : 'tag-warn'}`}>
-                    {r.state === 'ok' ? '✓ Good' : r.state === 'low' ? 'Low' : r.state === 'high' ? 'High' : '— No data'}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {plan.combined != null && (
-          <p className="plan-small" style={{ marginTop: 8 }}>Combined chlorine (total minus free): {plan.combined} ppm.</p>
-        )}
-      </div>
+      <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
 
       <ThirtyDays tests={tests} events={events} onOpen={onOpen} />
       {thisMonth}
 
-      <button className="fixer-link" onClick={onOpenFixer}>
-        <span className="fixer-link-title">Water looking off?</span>
-        <span className="fixer-link-sub">Green, cloudy, stinging eyes, foam or stains: open the problem fixer.</span>
-      </button>
-      <button className="fixer-link" onClick={() => onOpen('chat')}>
-        <span className="fixer-link-title">Got a question?</span>
-        <span className="fixer-link-sub">Ask Mate. Plain-English answers that know your pool's litres and readings.</span>
-      </button>
+      <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
 
       <InstallGuide />
     </div>
