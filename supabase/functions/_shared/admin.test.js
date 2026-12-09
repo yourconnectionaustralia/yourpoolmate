@@ -1,0 +1,127 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import {
+  joinMembers, memberState, pickAudience, sameHex, sha256Hex, signOptout, stripeMode,
+  summariseMembers, summariseStripe, tidyCopy, verifyOptout,
+} from "./admin-rules.js"
+import { normaliseDraft, renderEdm, edmPayload } from "./admin-email.js"
+
+const NOW = new Date("2026-12-09T00:00:00Z")
+const DAY = 24 * 60 * 60 * 1000
+const ago = (d) => new Date(NOW.getTime() - d * DAY).toISOString()
+const ahead = (d) => new Date(NOW.getTime() + d * DAY).toISOString()
+
+test("sha256Hex and sameHex", async () => {
+  const h = await sha256Hex("abc")
+  assert.equal(h, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+  assert.ok(sameHex(h, h))
+  assert.ok(!sameHex(h, h.replace("b", "c")))
+  assert.ok(!sameHex(h, "ab"))
+})
+
+test("opt-out token round-trips and can't be moved to another address", async () => {
+  const t = await signOptout("s3cret", "Pat@Example.com")
+  assert.equal(await verifyOptout("s3cret", t), "pat@example.com")
+  assert.equal(await verifyOptout("other", t), null)
+  const [, sig] = t.split(".")
+  const forged = `${Buffer.from("someone@else.com").toString("base64url")}.${sig}`
+  assert.equal(await verifyOptout("s3cret", forged), null)
+  assert.equal(await verifyOptout("s3cret", "garbage"), null)
+})
+
+test("memberState", () => {
+  assert.equal(memberState({ is_premium: true, plan: "founding_lifetime" }, NOW), "lifetime")
+  assert.equal(memberState({ is_premium: true, plan: "annual" }, NOW), "paid")
+  assert.equal(memberState({ is_premium: false, subscription_status: "canceled" }, NOW), "churned")
+  assert.equal(memberState({ is_premium: false, trial_ends_at: ahead(3) }, NOW), "trial")
+  assert.equal(memberState({ is_premium: false, trial_ends_at: ago(3) }, NOW), "trial_ended")
+})
+
+const users = [
+  { id: "a", email: "a@x.com", created_at: ago(2) },
+  { id: "b", email: "b@x.com", created_at: ago(20) },
+  { id: "c", email: "c@x.com", created_at: ago(60) },
+  { id: "d", email: null, is_anonymous: true, created_at: ago(1) },
+  { id: "e", email: "yourconnectionaustralia@gmail.com", created_at: ago(200) },
+]
+const profiles = [
+  { id: "a", is_premium: false, trial_ends_at: ahead(28), first_name: "Ann" },
+  { id: "b", is_premium: true, plan: "founding_lifetime" },
+  { id: "c", is_premium: false, trial_ends_at: ago(30) },
+  { id: "e", is_premium: false, trial_ends_at: ago(100) },
+]
+
+test("summariseMembers counts real members only", () => {
+  const m = joinMembers(users, profiles, NOW)
+  const s = summariseMembers(m, NOW)
+  assert.equal(s.total, 4)
+  assert.equal(s.anonymous, 1)
+  assert.equal(s.last_7_days, 1)
+  assert.equal(s.last_30_days, 2)
+  assert.equal(s.active_trials, 1)
+  assert.equal(s.paid_lifetime, 1)
+  assert.equal(s.trials_ended_unpaid, 2)
+  assert.equal(s.conversion_rate, 1 / 3)
+  assert.equal(s.signups_by_day.length, 90)
+  assert.equal(s.signups_by_day.reduce((n, d) => n + d.count, 0), 3)
+})
+
+test("pickAudience honours opt-outs and the allowlist", () => {
+  const m = joinMembers(users, profiles, NOW)
+  const closed = pickAudience(m, "all_members", [], "")
+  assert.deepEqual(closed.recipients.map((r) => r.email), ["yourconnectionaustralia@gmail.com"])
+  assert.equal(closed.held_by_allowlist, 3)
+  const open = pickAudience(m, "all_members", ["B@x.com"], "*")
+  assert.deepEqual(open.recipients.map((r) => r.email).sort(), ["a@x.com", "c@x.com", "yourconnectionaustralia@gmail.com"])
+  assert.equal(open.opted_out, 1)
+  assert.deepEqual(pickAudience(m, "trial", [], "*").recipients.map((r) => r.email), ["a@x.com"])
+  assert.deepEqual(pickAudience(m, "paid", [], "*").recipients.map((r) => r.email), ["b@x.com"])
+  assert.equal(pickAudience(m, "me", [], "").recipients[0].email, "yourconnectionaustralia@gmail.com")
+  assert.equal(pickAudience(m, "nope", [], "*").recipients.length, 0)
+})
+
+test("stripe helpers", () => {
+  assert.equal(stripeMode("sk_test_123"), "test")
+  assert.equal(stripeMode("rk_live_123"), "live")
+  assert.equal(stripeMode(""), "not_configured")
+  const t = (d, type, amount, fee) => ({ type, amount, fee, net: amount - fee, currency: "aud", created: Math.floor((NOW.getTime() - d * DAY) / 1000) })
+  const s = summariseStripe([t(5, "charge", 7900, 200), t(10, "refund", -7900, 0), t(45, "charge", 4900, 150), t(5, "payout", -5000, 0)], NOW)
+  assert.equal(s.gross_30, 7900)
+  assert.equal(s.refunds_30, 7900)
+  assert.equal(s.charges_30, 1)
+  assert.equal(s.net_30, -200)
+  assert.equal(s.gross_90, 12800)
+})
+
+test("EDM render escapes content, personalises and carries an unsubscribe", () => {
+  const draft = normaliseDraft({
+    subject: "Summer is here — test weekly",
+    preheader: "p",
+    eyebrow: "News",
+    headline: { before: "Hello ", accent: "summer", after: "" },
+    blocks: [
+      { type: "paragraph", text: "Hi {first_name},", title: "", label: "", url: "" },
+      { type: "paragraph", text: "<script>alert(1)</script>", title: "", label: "", url: "" },
+      { type: "button", text: "", title: "", label: "Open the app", url: "https://app.yourpoolmate.com.au" },
+      { type: "button", text: "", title: "", label: "Bad", url: "javascript:alert(1)" },
+      { type: "bogus", text: "x" },
+    ],
+    closing: "Cheers",
+  })
+  assert.equal(draft.subject, "Summer is here - test weekly")
+  assert.equal(draft.blocks.length, 4)
+  const r = renderEdm(draft, { firstName: "Pat Smith", unsubscribeUrl: "https://x.test/u?unsub=abc" })
+  assert.ok(r.html.includes("Hi Pat,"))
+  assert.ok(!r.html.includes("<script>"))
+  assert.ok(r.html.includes("&lt;script&gt;"))
+  assert.ok(!r.html.includes("javascript:"))
+  assert.ok(r.html.includes("https://x.test/u?unsub=abc"))
+  assert.ok(r.text.includes("Open the app: https://app.yourpoolmate.com.au/"))
+  const p = edmPayload("pat@x.com", r, "https://x.test/u?unsub=abc")
+  assert.equal(p.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click")
+  assert.deepEqual(p.to, ["pat@x.com"])
+})
+
+test("tidyCopy removes long dashes", () => {
+  assert.equal(tidyCopy("a — b – c"), "a - b - c")
+})

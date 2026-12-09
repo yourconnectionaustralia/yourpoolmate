@@ -61,6 +61,10 @@ jobs:
           # feedback-alert is called by the app (members and guests carry a JWT) → keep verification.
           supabase functions deploy feedback-alert --project-ref "$PROJECT_REF" --use-api --yes
           supabase functions deploy send-lifecycle-email --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
+          # admin-console is called only by the Mac admin app (mac-admin/), which sends a
+          # paired-device key the function checks itself; its pairing and opt-out pages
+          # open from an inbox with no JWT → verify inside the function instead.
+          supabase functions deploy admin-console --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
 
       - name: Set OCR secret (skipped if not configured)
         env:
