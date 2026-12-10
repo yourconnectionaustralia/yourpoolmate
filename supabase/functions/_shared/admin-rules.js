@@ -6,8 +6,6 @@ import { parseAllowlist } from "./lifecycle-rules.js"
 
 const DAY = 24 * 60 * 60 * 1000
 
-export const OWNER_EMAIL = "yourconnectionaustralia@gmail.com"
-
 export const FEEDBACK_SOURCES = ["feedback", "feedback_rounds", "suggestions"]
 export const FEEDBACK_STATUSES = ["new", "in_progress", "done", "wont_do"]
 export const IDEA_STATUSES = ["new", "exploring", "planned", "done", "parked"]
@@ -162,10 +160,11 @@ export function summariseMembers(members, now) {
  * an email, minus opt-outs, then cut to the EMAIL_ALLOWLIST (same hard-stop as
  * lifecycle mail: blank = owner only, "*" = everyone).
  */
-export function pickAudience(members, audience, optouts, allowlistRaw) {
+export function pickAudience(members, audience, optouts, allowlistRaw, ownerEmail = null) {
   if (!AUDIENCES.includes(audience)) return { recipients: [], held_by_allowlist: 0, opted_out: 0 }
   if (audience === "me") {
-    return { recipients: [{ user_id: null, email: OWNER_EMAIL, first_name: "James" }], held_by_allowlist: 0, opted_out: 0 }
+    const recipients = ownerEmail ? [{ user_id: null, email: ownerEmail, first_name: "James" }] : []
+    return { recipients, held_by_allowlist: 0, opted_out: 0 }
   }
   const out = new Set((optouts ?? []).map((e) => String(e).toLowerCase()))
   const want = (m) => {
@@ -185,6 +184,7 @@ export function pickAudience(members, audience, optouts, allowlistRaw) {
   })
   const notOut = unique.filter((m) => !out.has(m.email.toLowerCase()))
   const allow = parseAllowlist(allowlistRaw)
+  if (ownerEmail) allow.emails.add(String(ownerEmail).toLowerCase())
   const recipients = notOut
     .filter((m) => allow.allowAll || allow.emails.has(m.email.toLowerCase()))
     .map((m) => ({ user_id: m.id, email: m.email, first_name: m.first_name }))

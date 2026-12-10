@@ -76,7 +76,8 @@ test("pickAudience honours opt-outs and the allowlist", () => {
   assert.equal(open.opted_out, 1)
   assert.deepEqual(pickAudience(m, "trial", [], "*").recipients.map((r) => r.email), ["a@x.com"])
   assert.deepEqual(pickAudience(m, "paid", [], "*").recipients.map((r) => r.email), ["b@x.com"])
-  assert.equal(pickAudience(m, "me", [], "").recipients[0].email, "yourconnectionaustralia@gmail.com")
+  assert.equal(pickAudience(m, "me", [], "", "owner@x.com").recipients[0].email, "owner@x.com")
+  assert.equal(pickAudience(m, "me", [], "").recipients.length, 0)
   assert.equal(pickAudience(m, "nope", [], "*").recipients.length, 0)
 })
 

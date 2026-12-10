@@ -24,7 +24,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import {
-  AUDIENCES, FEEDBACK_SOURCES, FEEDBACK_STATUSES, IDEA_STATUSES, OWNER_EMAIL,
+  AUDIENCES, FEEDBACK_SOURCES, FEEDBACK_STATUSES, IDEA_STATUSES,
   isKeyHash, isUuid, joinMembers, pickAudience, randomHex, sha256Hex, shortTitle,
   signOptout, stripeMode, summariseMembers, summariseStripe, verifyOptout,
 } from "../_shared/admin-rules.js"
@@ -86,6 +86,13 @@ async function authDevice(db: Db, req: Request) {
   return { device: data, admin }
 }
 
+// The owner is the first admin (migration 032 adds them). Their address is
+// read from the database so it never sits in this code.
+async function ownerAdmin(db: Db) {
+  const { data } = await db.from("admin_users").select("user_id, email").order("created_at").limit(1).maybeSingle()
+  return data as { user_id: string; email: string } | null
+}
+
 // ─── Pairing ─────────────────────────────────────────────────
 
 async function pairRequest(db: Db, body: Json) {
@@ -101,7 +108,7 @@ async function pairRequest(db: Db, body: Json) {
   const { count } = await db.from("admin_devices").select("id", { count: "exact", head: true }).gte("created_at", since)
   if (!existing && (count ?? 0) >= 3) throw new HttpError(429, "RATE", "Too many pairing requests. Try again in an hour.")
 
-  const { data: owner } = await db.from("admin_users").select("user_id, email").eq("email", OWNER_EMAIL).maybeSingle()
+  const owner = await ownerAdmin(db)
   if (!owner) throw new HttpError(500, "NO_OWNER", "No admin set up")
 
   const token = randomHex(32)
@@ -527,8 +534,8 @@ async function edmList(db: Db) {
 async function audienceFor(db: Db, audience: string) {
   if (!AUDIENCES.includes(audience)) throw new HttpError(400, "BAD_INPUT", "Unknown audience")
   const members = audience === "me" ? [] : await loadMembers(db)
-  const { data: opt } = await db.from("email_marketing_optouts").select("email")
-  return pickAudience(members, audience, (opt ?? []).map((o: Json) => o.email), Deno.env.get("EMAIL_ALLOWLIST") ?? "")
+  const [{ data: opt }, owner] = await Promise.all([db.from("email_marketing_optouts").select("email"), ownerAdmin(db)])
+  return pickAudience(members, audience, (opt ?? []).map((o: Json) => o.email), Deno.env.get("EMAIL_ALLOWLIST") ?? "", owner?.email ?? null)
 }
 
 async function edmAudience(db: Db, b: Json) {
