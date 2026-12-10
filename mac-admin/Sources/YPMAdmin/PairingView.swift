@@ -3,6 +3,14 @@ import SwiftUI
 struct PairingView: View {
     @EnvironmentObject var state: AppState
     @State private var busy = false
+    @State private var code = ""
+
+    private var digits: String { code.filter(\.isNumber) }
+
+    private func approve() {
+        guard digits.count == 8, !busy else { return }
+        Task { busy = true; await state.confirmPairing(code: digits); busy = false }
+    }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -13,19 +21,27 @@ struct PairingView: View {
 
             switch state.pairing {
             case .pending:
-                Text("Check your inbox (yourconnectionaustralia@gmail.com) for \"Approve a Mac for Your Pool Mate admin\", press Yes, approve it, then come back here.")
+                Text("We've emailed you an 8-digit code (subject \"Your Pool Mate admin code\"). Type it here. It works for 30 minutes.")
                     .multilineTextAlignment(.center).frame(maxWidth: 460)
+                TextField("1234 5678", text: $code)
+                    .font(.system(size: 28, weight: .semibold, design: .monospaced))
+                    .multilineTextAlignment(.center)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 240)
+                    .onSubmit(approve)
                 HStack {
-                    Button("Check again") { Task { busy = true; await state.start(); busy = false } }
+                    Button("Approve this Mac", action: approve)
                         .keyboardShortcut(.defaultAction)
-                    Button("Send the email again") { Task { busy = true; await state.requestPairing(); busy = false } }
+                        .controlSize(.large)
+                        .disabled(digits.count != 8 || busy)
+                    Button("Send a new code") { Task { busy = true; code = ""; await state.requestPairing(); busy = false } }
                 }
             case let .offline(message):
                 Text(message).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 460)
                 Button("Try again") { Task { busy = true; await state.start(); busy = false } }
                     .keyboardShortcut(.defaultAction)
             default:
-                Text("This Mac isn't paired yet. Pairing emails an approval link to the owner inbox. Once you approve it, this Mac keeps a private key in its Keychain and opens straight in.")
+                Text("This Mac isn't paired yet. Pairing emails a code to the owner inbox. Once you type it in, this Mac keeps a private key in its Keychain and opens straight in.")
                     .multilineTextAlignment(.center).frame(maxWidth: 460)
                 Button("Pair this Mac") { Task { busy = true; await state.requestPairing(); busy = false } }
                     .keyboardShortcut(.defaultAction)

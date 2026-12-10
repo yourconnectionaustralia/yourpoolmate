@@ -7,15 +7,18 @@
 // Who can call it: a Mac paired to an admin (public.admin_devices, key stored
 // as a SHA-256 hash; the key itself lives only in that Mac's Keychain).
 // Pairing a new Mac: the app sends action "pair_request" with the key's hash;
-// this function emails the owner a link, and the Mac works once the owner
-// approves it. Revoke a Mac: update admin_devices set status = 'revoked'.
+// this function emails the owner an 8-digit code, and the owner types it into
+// that Mac (action "pair_confirm"). One wrong code cancels the request, so it
+// can't be guessed. Revoke a Mac: update admin_devices set status = 'revoked'.
 //
 // No browser should ever call this, so it sends no CORS headers. JWT
 // verification is off at the gateway because the device key is the auth
-// (and the email pages below are opened from an inbox with no JWT).
+// (and the opt-out link below is opened from an inbox with no JWT).
 //
-// GET/POST ?confirm=<token>  approve a pairing (GET shows a button, POST does it)
 // GET/POST ?unsub=<token>    news email opt-out (one-click POST supported)
+//
+// Supabase serves edge function HTML as plain text, so the opt-out page is
+// plain text and does its work on the first visit.
 //
 // Secrets used (all already set for other functions): SUPABASE_URL,
 // SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, STRIPE_SECRET_KEY,
@@ -25,7 +28,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import {
   AUDIENCES, FEEDBACK_SOURCES, FEEDBACK_STATUSES, IDEA_STATUSES,
-  isKeyHash, isUuid, joinMembers, pickAudience, randomHex, sha256Hex, shortTitle,
+  isKeyHash, isUuid, joinMembers, pickAudience, sameHex, sha256Hex, shortTitle,
   signOptout, stripeMode, summariseMembers, summariseStripe, verifyOptout,
 } from "../_shared/admin-rules.js"
 import { EDM_SCHEMA, edmPayload, normaliseDraft, renderEdm } from "../_shared/admin-email.js"
@@ -52,13 +55,11 @@ class HttpError extends Error {
   }
 }
 
-const PAGE_STYLE = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;max-width:520px;margin:48px auto;padding:0 20px;color:#13262E;line-height:1.5;"
-const BTN_STYLE = "font-size:17px;padding:14px 24px;border-radius:12px;border:0;background:#0B7799;color:#fff;cursor:pointer;"
-const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-
-function page(title: string, bodyHtml: string, status = 200): Response {
-  const html = `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escHtml(title)}</title></head><body style="${PAGE_STYLE}"><h1 style="font-size:24px;">${escHtml(title)}</h1>${bodyHtml}<p style="font-size:15px;color:#555;">Your Pool Mate</p></body></html>`
-  return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } })
+function page(title: string, body: string, status = 200): Response {
+  return new Response(`${title}\n\n${body}\n\nYour Pool Mate\n`, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+  })
 }
 
 function optoutSecret(): string {
@@ -111,13 +112,13 @@ async function pairRequest(db: Db, body: Json) {
   const owner = await ownerAdmin(db)
   if (!owner) throw new HttpError(500, "NO_OWNER", "No admin set up")
 
-  const token = randomHex(32)
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000).padStart(8, "0")
   const row = {
     user_id: owner.user_id,
     name,
     key_hash: keyHash,
     status: "pending",
-    confirm_token_hash: await sha256Hex(token),
+    confirm_token_hash: await sha256Hex(`${keyHash}:${code}`),
     confirm_expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
   }
   const { error } = existing
@@ -126,8 +127,7 @@ async function pairRequest(db: Db, body: Json) {
   if (error) throw new HttpError(500, "DB", error.message)
 
   const resendKey = Deno.env.get("RESEND_API_KEY") ?? ""
-  if (!resendKey) throw new HttpError(500, "NO_RESEND", "Email isn't configured, so the pairing link can't be sent")
-  const link = `${SELF()}?confirm=${token}`
+  if (!resendKey) throw new HttpError(500, "NO_RESEND", "Email isn't configured, so the pairing code can't be sent")
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
@@ -135,51 +135,50 @@ async function pairRequest(db: Db, body: Json) {
       from: FROM_ADDRESS,
       reply_to: REPLY_TO,
       to: [owner.email],
-      subject: "Approve a Mac for Your Pool Mate admin",
-      text: `A Mac called "${name}" asked to open the Your Pool Mate admin app.\n\nIf that was you, approve it here (the link works for 30 minutes):\n${link}\n\nIf it wasn't you, ignore this email and nothing changes.`,
+      subject: `Your Pool Mate admin code: ${code.slice(0, 4)} ${code.slice(4)}`,
+      text: `A Mac called "${name}" asked to open the Your Pool Mate admin app.\n\nIf that was you, type this code into the app (it works for 30 minutes):\n\n${code.slice(0, 4)} ${code.slice(4)}\n\nIf it wasn't you, ignore this email and nothing changes.`,
     }),
   })
   if (!res.ok) throw new HttpError(502, "EMAIL_FAILED", `Couldn't send the pairing email (${res.status})`)
   return { status: "pending" }
 }
 
-async function handleConfirm(db: Db, req: Request, token: string): Promise<Response> {
-  if (!/^[0-9a-f]{64}$/.test(token)) return page("That link didn't work", "<p>It may have been cut short. Ask the app for a new one.</p>", 400)
-  const hash = await sha256Hex(token)
+async function pairConfirm(db: Db, body: Json) {
+  const keyHash = String(body.key_hash ?? "")
+  const code = String(body.code ?? "").replace(/\D/g, "")
+  if (!isKeyHash(keyHash)) throw new HttpError(400, "BAD_KEY", "Bad key")
+  if (code.length !== 8) throw new HttpError(400, "BAD_CODE", "The code is 8 digits")
   const { data } = await db
     .from("admin_devices")
-    .select("id, name, status, confirm_expires_at")
-    .eq("confirm_token_hash", hash)
+    .select("id, status, confirm_token_hash, confirm_expires_at")
+    .eq("key_hash", keyHash)
     .maybeSingle()
-  if (!data || data.status !== "pending") return page("That link didn't work", "<p>It was already used, or the request was replaced by a newer one.</p>", 400)
-  if (Date.parse(data.confirm_expires_at) < Date.now()) return page("That link has expired", "<p>Ask the app for a new one.</p>", 400)
-
-  if (req.method === "GET") {
-    return page(
-      "Approve this Mac?",
-      `<p>"${escHtml(data.name)}" will be able to see members, revenue and feedback, and send emails as Your Pool Mate.</p><form method="post" action="${SELF()}?confirm=${token}"><button type="submit" style="${BTN_STYLE}">Yes, approve it</button></form>`,
-    )
+  if (data?.status === "active") return { status: "active" }
+  if (!data || data.status !== "pending" || !data.confirm_token_hash) {
+    throw new HttpError(400, "NO_REQUEST", "That code has been used or cancelled. Press Send a new code.")
+  }
+  if (Date.parse(data.confirm_expires_at) < Date.now()) {
+    throw new HttpError(400, "EXPIRED", "That code has expired. Press Send a new code.")
+  }
+  if (!sameHex(await sha256Hex(`${keyHash}:${code}`), data.confirm_token_hash)) {
+    // One try per code, so it can't be guessed.
+    await db.from("admin_devices").update({ confirm_token_hash: null, confirm_expires_at: null }).eq("id", data.id)
+    throw new HttpError(400, "WRONG_CODE", "That code didn't match, so it's cancelled. Press Send a new code.")
   }
   const { error } = await db
     .from("admin_devices")
     .update({ status: "active", activated_at: new Date().toISOString(), confirm_token_hash: null, confirm_expires_at: null })
     .eq("id", data.id)
-  if (error) return page("Something went wrong", "<p>Please try the link again in a minute.</p>", 500)
-  return page("Approved", "<p>Go back to the app and press Check again.</p>")
+  if (error) throw new HttpError(500, "DB", error.message)
+  return { status: "active" }
 }
 
 async function handleOptout(db: Db, req: Request, token: string): Promise<Response> {
   const email = await verifyOptout(optoutSecret(), token)
-  if (!email) return page("That link didn't work", `<p>It may have been cut short. Reply to the email with "unsubscribe" and we'll do it for you.</p>`, 400)
-  if (req.method === "GET") {
-    return page(
-      "Stop news emails?",
-      `<p>You'll stop getting news and update emails from Your Pool Mate. Account emails (like receipts) still arrive.</p><form method="post" action="${SELF()}?unsub=${encodeURIComponent(token)}"><input type="hidden" name="List-Unsubscribe" value="One-Click"><button type="submit" style="${BTN_STYLE}">Yes, stop them</button></form>`,
-    )
-  }
-  const { error } = await db.from("email_marketing_optouts").upsert({ email, source: "link" }, { onConflict: "email" })
-  if (error) return page("Something went wrong", "<p>Please try again in a minute, or reply to the email and we'll do it for you.</p>", 500)
-  return page("Done", "<p>You won't get news emails from Your Pool Mate any more.</p>")
+  if (!email) return page("That link didn't work", `It may have been cut short. Reply to the email with "unsubscribe" and we'll do it for you.`, 400)
+  const { error } = await db.from("email_marketing_optouts").upsert({ email, source: req.method === "POST" ? "one_click" : "link" }, { onConflict: "email" })
+  if (error) return page("Something went wrong", "Please try again in a minute, or reply to the email and we'll do it for you.", 500)
+  return page("You're unsubscribed", "You won't get news emails from Your Pool Mate any more. Account emails, like receipts, still arrive.")
 }
 
 // ─── Claude ──────────────────────────────────────────────────
@@ -748,8 +747,6 @@ Deno.serve(async (req: Request) => {
   })
   const url = new URL(req.url)
   try {
-    const confirm = url.searchParams.get("confirm")
-    if (confirm !== null && (req.method === "GET" || req.method === "POST")) return await handleConfirm(db, req, confirm)
     const unsub = url.searchParams.get("unsub")
     if (unsub !== null && (req.method === "GET" || req.method === "POST")) return await handleOptout(db, req, unsub)
 
@@ -765,6 +762,7 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action ?? "")
 
     if (action === "pair_request") return json(await pairRequest(db, body))
+    if (action === "pair_confirm") return json(await pairConfirm(db, body))
 
     const { admin, device } = await authDevice(db, req)
     switch (action) {

@@ -93,7 +93,18 @@ final class AppState: ObservableObject {
         }
     }
 
+    func confirmPairing(code: String) async {
+        error = nil
+        do {
+            let r = try await API.call("pair_confirm", ["code": code, "key_hash": Keychain.hash(Keychain.deviceKey())], as: PairStatus.self)
+            if r.status == "active" { await start() }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     func requestPairing() async {
+        error = nil
         do {
             let name = Host.current().localizedName ?? "Mac"
             let r = try await API.call("pair_request", ["name": name, "key_hash": Keychain.hash(Keychain.deviceKey())], as: PairStatus.self)
@@ -194,7 +205,7 @@ struct SidebarFooter: View {
                 .buttonStyle(.link).font(.caption2)
                 .confirmationDialog("Unpair this Mac?", isPresented: $confirmUnpair) {
                     Button("Unpair", role: .destructive) { state.unpair() }
-                } message: { Text("The key is removed from this Mac's Keychain. You'll need to approve it again by email.") }
+                } message: { Text("The key is removed from this Mac's Keychain. You'll need a new emailed code to pair it again.") }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

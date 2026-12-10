@@ -23,8 +23,9 @@ from the PWA: nothing in this folder is part of the Vite build or Cloudflare dep
   set in Supabase.
 - The app makes a random key on first run and keeps it in the macOS Keychain.
   Only its SHA-256 hash is stored in `public.admin_devices`.
-- Pairing: press **Pair this Mac**. An approval link goes to
-  yourconnectionaustralia@gmail.com. The Mac works once you press **Yes, approve it**.
+- Pairing: press **Pair this Mac**. An 8-digit code is emailed to the owner
+  inbox. Type it into the app and press **Approve this Mac**. One wrong code
+  cancels it; press **Send a new code** to try again.
 - Turn a Mac off: in Supabase SQL, `update admin_devices set status = 'revoked' where name = '<Mac name>';`
 - News emails obey the same `EMAIL_ALLOWLIST` hard stop as the lifecycle mail: until it is `*`,
   only the owner inbox (and any listed addresses) receive them. Every news email has a
