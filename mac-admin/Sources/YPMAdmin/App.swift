@@ -154,9 +154,15 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(Section.allCases, selection: $state.section) { s in
-                Label(s.rawValue, systemImage: s.icon).tag(s)
+            // Split views select through an optional binding; each row is a
+            // NavigationLink so a click always changes the screen.
+            List(selection: Binding<Section?>(get: { state.section }, set: { if let s = $0 { state.section = s } })) {
+                ForEach(Section.allCases) { s in
+                    NavigationLink(value: s) {
+                        Label(s.rawValue, systemImage: s.icon)
+                    }
                     .badge(s == .feedback ? (state.overview?.feedbackOpen ?? 0) : 0)
+                }
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
             .safeAreaInset(edge: .bottom) { SidebarFooter() }
