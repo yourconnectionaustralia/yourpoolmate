@@ -24,6 +24,7 @@ enum API {
     }()
 
     static func call<T: Decodable>(_ action: String, _ params: [String: Any] = [:], as: T.Type = T.self) async throws -> T {
+        if SelfTest.on { throw URLError(.notConnectedToInternet) } // self-test never touches the Keychain or server
         var body = params
         body["action"] = action
         var req = URLRequest(url: Config.functionURL)

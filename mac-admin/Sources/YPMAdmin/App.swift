@@ -73,6 +73,20 @@ final class AppState: ObservableObject {
     @Published var section: Section = .dashboard
 
     func start() async {
+        if SelfTest.on {
+            pairing = .paired(email: "self-test", device: "self-test")
+            for s in Section.allCases {
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                SelfTest.log("click \(s.rawValue)")
+                section = s
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                SelfTest.snapshot(s.rawValue)
+            }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            SelfTest.log("done")
+            NSApp.terminate(nil)
+            return
+        }
         await checkPairing()
         if case .paired = pairing { await refresh() }
     }
@@ -153,44 +167,110 @@ struct MainView: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        NavigationSplitView {
-            // Split views select through an optional binding; each row is a
-            // NavigationLink so a click always changes the screen.
-            List(selection: Binding<Section?>(get: { state.section }, set: { if let s = $0 { state.section = s } })) {
-                ForEach(Section.allCases) { s in
-                    NavigationLink(value: s) {
-                        Label(s.rawValue, systemImage: s.icon)
+        // A plain sidebar of buttons beside the chosen screen. (The system
+        // split view highlighted rows but did not always swap the screen.)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Section.allCases) { s in
+                            SidebarRow(section: s, selected: state.section == s,
+                                       badge: s == .feedback ? (state.overview?.feedbackOpen ?? 0) : 0) {
+                                state.section = s
+                            }
+                        }
                     }
-                    .badge(s == .feedback ? (state.overview?.feedbackOpen ?? 0) : 0)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 12)
                 }
+                Divider()
+                SidebarFooter()
             }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
-            .safeAreaInset(edge: .bottom) { SidebarFooter() }
-        } detail: {
-            Group {
-                switch state.section {
-                case .dashboard: DashboardView()
-                case .members: MembersView()
-                case .revenue: RevenueView()
-                case .emails: EmailsView()
-                case .security: SecurityView()
-                case .edm: EdmView()
-                case .feedback: FeedbackView()
-                case .ideas: IdeasView()
+            .frame(width: 220)
+            .background(.regularMaterial)
+
+            Divider()
+
+            detail
+                .id(state.section)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onAppear { SelfTest.log("shown \(state.section.rawValue)") }
+        }
+        .toolbar {
+            ToolbarItem {
+                Button { Task { await state.refresh() } } label: {
+                    if state.loading { ProgressView().controlSize(.small) } else { Label("Refresh", systemImage: "arrow.clockwise") }
                 }
-            }
-            .toolbar {
-                ToolbarItem {
-                    Button { Task { await state.refresh() } } label: {
-                        if state.loading { ProgressView().controlSize(.small) } else { Label("Refresh", systemImage: "arrow.clockwise") }
-                    }
-                    .help("Refresh (⌘R)")
-                }
+                .help("Refresh (⌘R)")
             }
         }
+        .navigationTitle(state.section.rawValue)
         .alert("Something went wrong", isPresented: Binding(get: { state.error != nil }, set: { if !$0 { state.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(state.error ?? "") }
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch state.section {
+        case .dashboard: DashboardView()
+        case .members: MembersView()
+        case .revenue: RevenueView()
+        case .emails: EmailsView()
+        case .security: SecurityView()
+        case .edm: EdmView()
+        case .feedback: FeedbackView()
+        case .ideas: IdeasView()
+        }
+    }
+}
+
+struct SidebarRow: View {
+    let section: Section
+    let selected: Bool
+    let badge: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: section.icon).frame(width: 20)
+                Text(section.rawValue)
+                Spacer()
+                if badge > 0 {
+                    Text("\(badge)").font(.caption.weight(.semibold))
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Capsule().fill(selected ? Color.white.opacity(0.25) : Color.secondary.opacity(0.2)))
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .contentShape(Rectangle())
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Brand.ocean : Color.clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(section.rawValue)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Launch with YPM_SELFTEST_LOG=<file> to click through every screen without
+/// signing in or calling the server, logging each screen that appears.
+enum SelfTest {
+    static let logPath = ProcessInfo.processInfo.environment["YPM_SELFTEST_LOG"]
+    static var on: Bool { logPath != nil }
+    @MainActor static func snapshot(_ name: String) {
+        guard let path = logPath, let view = NSApp.windows.first(where: { $0.isVisible })?.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let file = (path as NSString).deletingLastPathComponent + "/shot-" + name.replacingOccurrences(of: " ", with: "_") + ".png"
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file))
+    }
+    static func log(_ line: String) {
+        guard let path = logPath else { return }
+        let data = Data((line + "\n").utf8)
+        if let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(data); try? h.close() }
+        else { FileManager.default.createFile(atPath: path, contents: data) }
     }
 }
 
