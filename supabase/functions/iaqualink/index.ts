@@ -28,8 +28,8 @@
 //     (Zodiac throttles eXO units polled faster than about every 50 seconds).
 //
 // Required secrets (Supabase dashboard → Edge Functions → Secrets):
-//   IAQUALINK_TOKEN_KEY — 32 random bytes, base64. Make one with:
-//                         openssl rand -base64 32
+//   IAQUALINK_TOKEN_KEY — any long random passphrase (32+ characters), or 32
+//                         random bytes in base64 (openssl rand -base64 32).
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY — auto-provided
 // Optional:
 //   IAQUALINK_API_KEY   — overrides the app key below if Zodiac changes it.
@@ -82,12 +82,18 @@ const fail = (error: string, code: string, status: number) => jsonResponse({ err
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
+// Accepts 32 random bytes in base64, or any passphrase of 32+ characters
+// (hashed to a 256-bit key), so the secret can be typed straight into the
+// Supabase dashboard. Changing it later signs every member out of iAquaLink.
 async function tokenKey(): Promise<CryptoKey | null> {
   const raw = (Deno.env.get("IAQUALINK_TOKEN_KEY") ?? "").trim()
-  if (!raw) return null
-  let bytes: Uint8Array
-  try { bytes = unb64(raw) } catch { return null }
-  if (bytes.length !== 32) return null
+  if (raw.length < 32) return null
+  let bytes: Uint8Array | null = null
+  try {
+    const decoded = unb64(raw)
+    if (decoded.length === 32) bytes = decoded
+  } catch { /* not base64: treat as a passphrase */ }
+  if (!bytes) bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)))
   return crypto.subtle.importKey("raw", bytes as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"])
 }
 
@@ -282,7 +288,7 @@ serve(withCors(async (req: Request) => {
 
     const key = await tokenKey()
     if (!key) {
-      console.error("IAQUALINK_TOKEN_KEY secret missing or not 32 bytes base64")
+      console.error("IAQUALINK_TOKEN_KEY secret missing or shorter than 32 characters")
       return fail("Chlorinator connection isn't available right now.", "NOT_CONFIGURED", 503)
     }
 
