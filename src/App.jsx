@@ -823,6 +823,7 @@ export default function App() {
               stepsLeft={pendingActions}
               onOpenPlan={() => openView('plan')}
               rows={dosePlan?.rows ?? []}
+              onOpenSetup={() => openView('setup')}
             />
           )}
           {activeView === 'plan' && (

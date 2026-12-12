@@ -92,11 +92,13 @@ function testInsertRow(userId, poolId, test, healthScore) {
     ...(look ? { pool_look: look } : {}),
     ...(waterLevel ? { water_level: waterLevel } : {}),
     ...(coverState ? { cover_state: coverState } : {}),
+    // iAquaLink beta (migration 033): only sent when a chlorinator reading was used.
+    ...(test.deviceReadingId ? { device_reading_id: test.deviceReadingId } : {}),
   };
 }
 
-// Answer columns by migration, newest first: 028, then 027.
-const ANSWER_COLUMNS = [['water_level', 'cover_state'], ['pool_look']];
+// Optional columns by migration, newest first: 033, 028, then 027.
+const ANSWER_COLUMNS = [['device_reading_id'], ['water_level', 'cover_state'], ['pool_look']];
 
 export async function saveTest(userId, poolId, test, healthScore) {
   const insert = (row) => supabase.from('water_tests').insert(row).select('id').single();

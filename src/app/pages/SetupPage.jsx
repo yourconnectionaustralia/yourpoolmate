@@ -3,6 +3,7 @@ import { isSaltPool } from '../../lib/healthScore.js';
 import { rectangularVolumeLitres } from '../../lib/poolVolume.js';
 import { CURRENT_YEAR, FILTER_TYPES, POOL_SHAPES, POOL_SURFACES, POOL_TYPES, SANITISER_TYPES } from '../data/poolOptions.js';
 import { Icon } from '../icons.jsx';
+import { IaquaLinkConnect } from '../iaqualink/IaquaLinkConnect.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // SETUP PAGE
@@ -321,6 +322,9 @@ export function SetupPage({ poolProfile, onSave }) {
           </button>
         </div>
       </div>
+
+      {/* iAquaLink beta: Zodiac salt chlorinators only. */}
+      {saltPool && <IaquaLinkConnect />}
 
       <div className="callout callout-info" style={{ marginTop: 16 }}>
         <span className="callout-icon" style={{ color: 'var(--blue)', display: 'inline-flex' }}>

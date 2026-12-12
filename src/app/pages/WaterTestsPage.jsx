@@ -6,6 +6,8 @@ import PoolStateQuestions from '../../components/PoolStateQuestions.jsx';
 import { fmtReading, formatDate } from '../helpers.js';
 import { Icon } from '../icons.jsx';
 import { WaveMark } from '../visuals.jsx';
+import { ChlorinatorReadingCard } from '../iaqualink/ChlorinatorReadingCard.jsx';
+import { fillTestForm, phMismatch } from '../../lib/chlorinatorReading.js';
 
 // ─────────────────────────────────────────────────────────────────
 // WATER TESTS PAGE
@@ -27,7 +29,7 @@ export function writeDoseIds(testKey, ids) {
   } catch { /* non-fatal */ }
 }
 
-export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [] }) {
+export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [], onOpenSetup }) {
   const [showForm, setShowForm] = useState(false);
   const EMPTY_FORM = {
     freeChlor: '', totalChlor: '', pH: '', alkalinity: '', cyanuricAcid: '', calciumHardness: '',
@@ -39,6 +41,9 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
   const [waterLevel, setWaterLevel] = useState('');
   const [coverState, setCoverState] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // iAquaLink beta: the chlorinator reading this test was filled from, if any.
+  const [deviceReading, setDeviceReading] = useState(null);
+  const [filledNote, setFilledNote] = useState('');
 
   // Open the entry form when a nav "Log test" action requests it, then clear the trigger.
   useEffect(() => {
@@ -49,6 +54,19 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
   }, [autoOpenForm, onAutoOpened]);
 
   const saltPool = isSaltPool(poolProfile?.sanitiser);
+
+  // "Use in my test" on the chlorinator card: open the form and fill only the
+  // empty boxes (pH, plus salt for salt pools). The owner can change them.
+  const applyChlorinatorReading = (reading) => {
+    const { form: next, filled } = fillTestForm(form, reading, { saltPool });
+    setForm(next);
+    setDeviceReading(reading);
+    setFilledNote(filled.length
+      ? `${filled.join(' and ')} filled in from your chlorinator. Check against your test kit if you have one.`
+      : 'Your boxes already had values, so nothing was changed.');
+    setShowForm(true);
+  };
+  const probeWarning = deviceReading ? phMismatch(form.pH, deviceReading.ph) : null;
 
   // Core fields, plus salt for salt/mineral pools, plus optional advanced fields.
   const formFields = [
@@ -121,6 +139,7 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
     if (form.totalChlor !== '') data.totalChlor = num(form.totalChlor);
     if (form.phosphates !== '') data.phosphates = num(form.phosphates);
     if (form.tds !== '')        data.tds = num(form.tds);
+    if (deviceReading?.id)      data.deviceReadingId = deviceReading.id;
     onLogTest(data);
     setSubmitting(false);
     setShowForm(false);
@@ -128,12 +147,17 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
     setLook('');
     setWaterLevel('');
     setCoverState('');
+    setDeviceReading(null);
+    setFilledNote('');
   };
 
   return (
     <div>
       <h1 className="page-title">Water Tests</h1>
       <p className="page-subtitle">Log a test. Every one is saved to your pool's record.</p>
+
+      {/* iAquaLink beta: shows only when the owner has connected a chlorinator. */}
+      <ChlorinatorReadingCard onUse={applyChlorinatorReading} onOpenSetup={onOpenSetup} />
 
       {/* The test strip reader is the default way in (the Test button opens it
           straight away). A pool shop printout and speaking the readings sit
@@ -173,7 +197,9 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
             </p>
           </div>
           <p className="plan-small">These are on every test. They decide the swim call.</p>
+          {filledNote && <p className="plan-small" aria-live="polite">{filledNote}</p>}
           {fieldGrid(mainFields)}
+          {probeWarning && <p className="plan-small iaq-warn">{probeWarning}</p>}
           <h2 className="test-form-title test-form-title-gap">If your kit has them</h2>
           <p className="plan-small">Most strips and pool shop printouts show these too. Leave blank if not.</p>
           {fieldGrid(fieldsIn('kit'))}

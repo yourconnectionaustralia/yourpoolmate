@@ -2113,3 +2113,20 @@ img, svg { display: block; max-width: 100%; }
 }
 .collapse-btn:hover span { border-color: var(--cc-ocean); color: var(--cc-ocean); }
 .collapse-btn:focus-visible { outline: 3px solid var(--cc-ocean); outline-offset: 2px; }
+
+/* ── iAquaLink chlorinator connection (beta, Dec 2026) ── */
+.iaq-card, .iaq-test-card { margin-top: 16px; }
+.iaq-test-card { margin: 0 0 16px; }
+.iaq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.iaq-head .eyebrow { margin: 0; }
+.iaq-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.iaq-actions .btn { min-height: 44px; }
+.iaq-choices { display: grid; gap: 8px; margin-top: 12px; }
+.iaq-choices .btn { min-height: 44px; }
+.iaq-inline { min-height: 44px; margin-top: 8px; }
+.iaq-warn { color: var(--amber); }
+.iaq-loading { display: flex; align-items: center; gap: 8px; }
+.iaq-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0 0; }
+.iaq-line { background: var(--gray-bg); border-radius: var(--radius-md, 10px); padding: 10px 12px; }
+.iaq-line dt { font-size: 15px; color: var(--cc-mid); }
+.iaq-line dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; color: var(--cc-ink); }
