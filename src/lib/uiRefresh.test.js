@@ -81,3 +81,21 @@ test('app text colours match the emails (ink, mid, depth, ocean)', () => {
   }
   assert.doesNotMatch(css, /#5A6B72|#0B1E26/i);
 });
+
+test('iAquaLink sign-in has an eye button to show the password', () => {
+  const connect = read('../app/iaqualink/IaquaLinkConnect.jsx');
+  assert.match(connect, /<PasswordInput id="iaq-pass"/);
+  assert.doesNotMatch(connect, /type="password"/);
+  const field = read('../app/PasswordInput.jsx');
+  assert.match(field, /type=\{shown \? 'text' : 'password'\}/);
+  assert.match(field, /aria-label=\{shown \? 'Hide password' : 'Show password'\}/);
+  assert.match(read('../index.css'), /\.password-eye \{[\s\S]*?width: 44px; height: 44px;/);
+});
+
+test('"Use in my test" scrolls to the test readings', () => {
+  const tests = read('../app/pages/WaterTestsPage.jsx');
+  const apply = tests.slice(tests.indexOf('const applyChlorinatorReading'), tests.indexOf('const probeWarning'));
+  assert.match(apply, /setShowForm\(true\);\s*setScrollToForm\(\(n\) => n \+ 1\);/);
+  assert.match(tests, /formRef\.current\.scrollIntoView\(\{ behavior: calm \? 'auto' : 'smooth', block: 'start' \}\)/);
+  assert.match(tests, /className="card-section test-form-card" ref=\{formRef\}/);
+});

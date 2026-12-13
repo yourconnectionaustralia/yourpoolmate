@@ -2130,3 +2130,18 @@ img, svg { display: block; max-width: 100%; }
 .iaq-line { background: var(--gray-bg); border-radius: var(--radius-md, 10px); padding: 10px 12px; }
 .iaq-line dt { font-size: 15px; color: var(--cc-mid); }
 .iaq-line dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; color: var(--cc-ink); }
+
+/* Password box with an eye to show or hide it. */
+.password-field { position: relative; }
+.password-field .input { padding-right: 52px; }
+.password-eye {
+  position: absolute; top: 50%; right: 2px; transform: translateY(-50%);
+  width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 50%; color: var(--cc-mid); cursor: pointer;
+}
+.password-eye:hover { color: var(--cc-ocean); }
+.password-eye:focus-visible { outline: 3px solid var(--cc-ocean); outline-offset: -3px; }
+
+/* "Use in my test" scrolls here; leave room for the top bar. */
+.test-form-card { scroll-margin-top: 76px; }
+.test-form-title:focus { outline: none; }

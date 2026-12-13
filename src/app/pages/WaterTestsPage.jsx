@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { isSaltPool } from '../../lib/healthScore.js';
 import { readingProblem } from '../../lib/plan.js';
 import PoolLookQuestion from '../../components/PoolLookQuestion.jsx';
@@ -44,6 +44,16 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
   // iAquaLink beta: the chlorinator reading this test was filled from, if any.
   const [deviceReading, setDeviceReading] = useState(null);
   const [filledNote, setFilledNote] = useState('');
+  // "Use in my test" scrolls down to the readings so the owner sees what was filled.
+  const formRef = useRef(null);
+  const [scrollToForm, setScrollToForm] = useState(0);
+  useEffect(() => {
+    if (!scrollToForm || !formRef.current) return;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    formRef.current.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    // Move focus to the form heading (not a box, so no keyboard pops up).
+    formRef.current.querySelector('.test-form-title')?.focus({ preventScroll: true });
+  }, [scrollToForm]);
 
   // Open the entry form when a nav "Log test" action requests it, then clear the trigger.
   useEffect(() => {
@@ -65,6 +75,7 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
       ? `${filled.join(' and ')} filled in from your chlorinator. Check against your test kit if you have one.`
       : 'Your boxes already had values, so nothing was changed.');
     setShowForm(true);
+    setScrollToForm((n) => n + 1);
   };
   const probeWarning = deviceReading ? phMismatch(form.pH, deviceReading.ph) : null;
 
@@ -191,9 +202,9 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
 
       {/* Log form */}
       {showForm && (
-        <div className="card-section" style={{ marginBottom: 16 }}>
+        <div className="card-section test-form-card" ref={formRef} style={{ marginBottom: 16 }}>
           <div className="test-form-head">
-            <h2 className="test-form-title">Your main readings</h2>
+            <h2 className="test-form-title" tabIndex={-1}>Your main readings</h2>
             <p className={`test-form-count${mainDone === mainFields.length ? ' is-done' : ''}`} aria-live="polite">
               {mainDone === mainFields.length ? '✓ ' : ''}{mainDone} of {mainFields.length} in
             </p>
