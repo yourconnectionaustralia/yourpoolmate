@@ -14,6 +14,8 @@ test('Test opens the Test page, with the strip reader as the first choice', () =
   const tests = read('../app/pages/WaterTestsPage.jsx');
   assert.ok(tests.indexOf('Read my test strip') < tests.indexOf('Scan test results'));
   assert.match(tests, /className="log-hero" onClick=\{onScanStrip\}/);
+  // A connected chlorinator card never pushes the strip reader off the top.
+  assert.ok(tests.indexOf('Read my test strip') < tests.indexOf('<ChlorinatorReadingCard'));
   // Targets go under the label, never as placeholder text in the box.
   assert.doesNotMatch(tests, /placeholder=/);
 });
@@ -26,7 +28,8 @@ test('the bottom bar Test button is an icon, not a plus sign', () => {
 
 test('loading and thinking use the moving wave logo, not dots', () => {
   for (const f of ['../components/AskMate.jsx', '../components/WaterTestScanner.jsx', '../components/VoiceTestEntry.jsx',
-    '../FeedbackOverlay.jsx', '../components/LoadingScreen.jsx', '../app/pages/WaterTestsPage.jsx']) {
+    '../FeedbackOverlay.jsx', '../components/LoadingScreen.jsx', '../app/pages/WaterTestsPage.jsx',
+    '../app/iaqualink/IaquaLinkConnect.jsx', '../app/iaqualink/ChlorinatorReadingCard.jsx']) {
     const src = read(f);
     assert.doesNotMatch(src, /dot-loader/, f);
     assert.match(src, /WaveMark|WaveLoader/, f);

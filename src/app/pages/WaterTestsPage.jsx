@@ -156,12 +156,9 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
       <h1 className="page-title">Water Tests</h1>
       <p className="page-subtitle">Log a test. Every one is saved to your pool's record.</p>
 
-      {/* iAquaLink beta: shows only when the owner has connected a chlorinator. */}
-      <ChlorinatorReadingCard onUse={applyChlorinatorReading} onOpenSetup={onOpenSetup} />
-
-      {/* The test strip reader is the default way in (the Test button opens it
-          straight away). A pool shop printout and speaking the readings sit
-          under it, then typing them in. */}
+      {/* The test strip reader is the first way in (the Test button opens this
+          page). A pool shop printout and speaking the readings sit under it,
+          then typing them in. */}
       <button className="log-hero" onClick={onScanStrip}>
         <span className="log-hero-icon" aria-hidden="true">{Icon.camera}</span>
         <span>
@@ -186,6 +183,11 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
           Enter Test Results by typing
         </button>
       )}
+
+      {/* iAquaLink beta: shows only when the owner has connected a chlorinator.
+          It sits under the ways in, so the strip reader stays the first choice;
+          "Use in my test" opens the typed form below with pH (and salt) filled. */}
+      <ChlorinatorReadingCard onUse={applyChlorinatorReading} onOpenSetup={onOpenSetup} />
 
       {/* Log form */}
       {showForm && (
