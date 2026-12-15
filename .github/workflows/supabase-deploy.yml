@@ -63,6 +63,8 @@ jobs:
           supabase functions deploy send-lifecycle-email --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
           # iaqualink (beta) is called by signed-in app users → keep JWT verification.
           supabase functions deploy iaqualink --project-ref "$PROJECT_REF" --use-api --yes
+          # support-inbound is called by Resend webhooks (no Supabase JWT) → verify by signature instead.
+          supabase functions deploy support-inbound --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
 
       - name: Set OCR secret (skipped if not configured)
         env:
