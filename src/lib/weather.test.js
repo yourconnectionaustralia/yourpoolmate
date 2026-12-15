@@ -61,7 +61,7 @@ test('the card keeps the credit the licence asks for, and weather never edits th
   const card = readFileSync(new URL('../app/weather/WeatherCard.jsx', import.meta.url), 'utf8');
   assert.match(card, /href="https:\/\/open-meteo\.com\/"[^>]*>Weather data by Open-Meteo\.com</);
   for (const f of ['./plan.js', './dosing.js']) assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), 'utf8'), /from '\.\/weather\.js'/);
-  const sql = readFileSync(new URL('../../supabase/migrations/034_weather_cache.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/035_weather_cache.sql', import.meta.url), 'utf8');
   assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 2);
   assert.equal((sql.match(/REVOKE ALL/g) || []).length, 2);
 });

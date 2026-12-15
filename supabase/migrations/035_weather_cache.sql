@@ -1,4 +1,4 @@
--- File: supabase/migrations/034_weather_cache.sql
+-- File: supabase/migrations/035_weather_cache.sql
 -- Local weather (Dec 2026): the last 7 days and the next 7 for a postcode.
 --
 --   weather_cache  one row per postcode, shared by every member there. Holds no
