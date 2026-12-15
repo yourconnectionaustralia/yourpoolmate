@@ -47,7 +47,7 @@ High alkalinity shows "lower it in small stages" instead of a total, because one
 
 ## 4. App
 
-Bottom bar: **Today, History, Test, Ask Mate, More.**
+Bottom bar: **Today, History, Test, Ask Mate, More.** It is 84px tall, plus the phone's own home-bar space underneath, so icons and labels always fit. Every screen opens at its top.
 
 **Today**
 1. Swim call, with the score ring beside it
@@ -58,7 +58,7 @@ Bottom bar: **Today, History, Test, Ask Mate, More.**
 
 **Heavy rain.** One tap puts the old call and plan on hold, greys the old score, shows four steps and asks for a test. It never softens a "don't swim". A new test clears it.
 
-**Local weather.** Last 7 days, today and the next 6 for the saved postcode, as two rows of columns: day, sky, top temperature, rain bar. Both rows share one rain scale, and days with a test are marked. One line on top says what it means for the pool. When heavy rain fell after the last test, the rain question names the day. It only asks: weather never changes a dose or the swim call by itself, because rain can miss a street.
+**Local weather.** Last 7 days, today and the next 6 for the saved postcode, as two rows of columns: day, sky, top temperature, rain bar. Both rows share one rain scale, and days with a test are marked. One line on top says what it means for the pool. When heavy rain fell after the last test, the rain question names the day. It only asks: weather never changes a dose or the swim call by itself, because rain can miss a street. Monthly average temperature and UV are no longer shown; they still set the chlorine aim.
 
 **Around the pool.** Gate and fence line monthly, basket and level weekly. Each tick is dated in the record. It is a reminder to look, never a statement that a barrier complies. In Victoria it also reminds the owner before the 4-year certificate. Elsewhere it sends them to their council, because rules differ by state and by when the pool was built.
 

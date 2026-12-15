@@ -77,3 +77,10 @@ test('the next dose says what to add, big, before the button that records it', (
   assert.ok(cards.indexOf('className="dose-amount"') > 0);
   assert.ok(cards.indexOf('className="dose-amount"') < cards.indexOf('swim-dose" disabled={busy}'));
 });
+
+test('screens open at the top, averages are gone from Home, and the bar adds the home-bar space', () => {
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(read('../App.jsx'), /useLayoutEffect\(\(\) => \{ window\.scrollTo[^\n]*\[activeView\]\)/);
+  for (const f of ['../components/HomeCards.jsx', '../app/pages/HealthScorePage.jsx']) assert.doesNotMatch(read(f), /climate\.(summary|sourceNote|advice)/);
+  assert.match(read('../index.css'), /--mobile-nav-h: calc\(\d+px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+});

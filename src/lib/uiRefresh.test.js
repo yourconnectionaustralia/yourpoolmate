@@ -9,7 +9,7 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('Test opens the Test page, with the strip reader as the first choice', () => {
   const app = appSource();
-  assert.match(app, /const goLogTest = \(\) => \{\s*setActiveView\('tests'\);\s*\};/);
+  assert.match(app, /const goLogTest = \(\) => \{\s*setActiveView\('tests'\);\s*window\.scrollTo[^\n]*\s*\};/);
   // On the Test screen the strip reader is the big first button.
   const tests = read('../app/pages/WaterTestsPage.jsx');
   assert.ok(tests.indexOf('Read my test strip') < tests.indexOf('Scan test results'));
@@ -66,7 +66,7 @@ test('Home sections can be minimised with a − at the top right; the swim call 
   const home = read('../app/pages/HealthScorePage.jsx');
   const cards = read('../components/HomeCards.jsx');
   for (const id of ['readings', 'need-a-hand']) assert.match(home, new RegExp(`useCollapsed\\('${id}'\\)`));
-  for (const id of ['this-month', 'thirty-days']) assert.match(cards, new RegExp(`useCollapsed\\('${id}'\\)`));
+  for (const id of ['pump-hours', 'thirty-days']) assert.match(cards, new RegExp(`useCollapsed\\('${id}'\\)`));
   const hero = home.slice(home.indexOf('className={`card swim-hero'), home.indexOf('<SwimCall'));
   assert.doesNotMatch(hero, /CollapseButton/);
   const collapse = read('../app/collapse.jsx');

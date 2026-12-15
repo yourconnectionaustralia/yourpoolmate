@@ -147,7 +147,9 @@
   --z-modal:    400;
 
   /* Mobile nav */
-  --mobile-nav-h: 68px;
+  /* The whole bottom bar, with the iPhone home bar's space added under the
+     icons, never taken out of them. Anything above the bar uses this as is. */
+  --mobile-nav-h: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 
@@ -991,12 +993,13 @@ img, svg { display: block; max-width: 100%; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 5px;
+  min-width: 0;
   background: none;
   border: none;
   cursor: pointer;
-  padding: 8px 4px;
-  min-height: 44px;
+  padding: 6px 2px;
+  min-height: 72px;
   color: var(--gray-light);
   transition: color var(--transition-fast);
   position: relative;
@@ -1012,21 +1015,24 @@ img, svg { display: block; max-width: 100%; }
 }
 
 .mobile-nav-icon {
+  flex: none;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .mobile-nav-icon svg {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 
 .mobile-nav-label {
   font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.2px;
-  line-height: 1;
+  letter-spacing: 0;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 
 /* Centre "Log" CTA */
@@ -1035,6 +1041,7 @@ img, svg { display: block; max-width: 100%; }
 }
 
 .mobile-nav-cta-icon {
+  flex: none;
   width: 40px;
   height: 40px;
   background: var(--grad-water);
@@ -1491,7 +1498,7 @@ img, svg { display: block; max-width: 100%; }
 .screen-wait { display: flex; flex-direction: column; gap: 12px; }
 .save-problem.screen-wait-toast { background: var(--white); color: var(--gray-dark); border-color: var(--gray-line); }
 @media (max-width: 860px) {
-  .save-problem { bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 12px); }
+  .save-problem { bottom: calc(var(--mobile-nav-h) + 12px); }
 }
 
 
@@ -1869,8 +1876,8 @@ img, svg { display: block; max-width: 100%; }
 .score-change-down { background: var(--amber-bg); color: var(--amber); }
 .score-change-same { background: var(--cc-mist); color: var(--cc-depth); }
 
-/* Home: last 30 days + this month */
-.teaser, .this-month { margin-top: 16px; }
+/* Home: last 30 days + pump hours */
+.teaser, .pump-hours { margin-top: 16px; }
 .teaser-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .teaser-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px; }
 .teaser-label { margin: 0; font-size: 15px; font-weight: 700; color: var(--cc-mid); }
@@ -1882,7 +1889,7 @@ img, svg { display: block; max-width: 100%; }
 .teaser-bars { display: flex; align-items: flex-end; gap: 8px; height: 64px; margin-top: 14px; }
 .teaser-bars span { flex: 1; border-radius: 8px 8px 0 0; background: rgba(11,119,153,.35); }
 .teaser-bars span.is-now { background: var(--cc-ocean); }
-.this-month p { margin: 6px 0 0; font-size: 17px; line-height: 1.5; }
+.pump-hours p { margin: 6px 0 0; font-size: 17px; line-height: 1.5; }
 
 /* Shortcuts */
 .shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; margin: 16px 0; }
@@ -2099,7 +2106,7 @@ img, svg { display: block; max-width: 100%; }
 /* Minimise a Home section: the "−" at the top right (Dec 2026). */
 .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .section-head .plan-h2 { margin: 0; }
-.this-month .section-head + div > p:first-child { margin-top: 10px; }
+.pump-hours .section-head + div > p:first-child { margin-top: 10px; }
 .hand-card { margin-top: 16px; }
 .teaser-head { align-items: flex-start; }
 .teaser-head .link-btn { margin-top: 4px; }
@@ -2194,7 +2201,7 @@ img, svg { display: block; max-width: 100%; }
 .undo-note .btn { background: none; color: #FFD166; font-size: 17px; font-weight: 700; padding: 10px 18px; }
 .undo-note .btn:focus-visible { outline-color: #FFD166; }
 @media (max-width: 860px) {
-  .undo-note { bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 12px); }
+  .undo-note { bottom: calc(var(--mobile-nav-h) + 12px); }
 }
 
 /* After heavy rain the old score is greyed: it belongs to the water before it. */
@@ -2225,3 +2232,9 @@ img, svg { display: block; max-width: 100%; }
 .wx-detail { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--cc-ink); min-height: 46px; }
 .wx-note { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--cc-mid); }
 .wx-note a { display: inline-block; color: var(--cc-ocean); text-decoration: underline; padding: 4px 0; }
+
+/* Narrow phones: five labels side by side, "Equipment" included. */
+@media (max-width: 374px) {
+  .mobile-nav { padding-left: 0; padding-right: 0; }
+  .mobile-nav-label { font-size: 12.5px; }
+}

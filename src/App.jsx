@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import FeedbackOverlay from './FeedbackOverlay.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import AfterTestCard from './components/AfterTestCard.jsx';
@@ -54,6 +54,9 @@ export default function App() {
   const { user, session, loading, trialExpired, hasPoolProfile, setHasPoolProfile, recoveryMode, signOut } = useAuth();
 
   const [activeView, setActiveView] = useState('health');
+  // Every screen opens at its top, whichever button led there. Before paint and
+  // 'instant', so the old scroll position is never seen sliding away.
+  useLayoutEffect(() => { window.scrollTo?.({ top: 0, behavior: 'instant' }); }, [activeView]);
   const [testData, setTestData] = useState(null);       // latest test
   const [testHistory, setTestHistory] = useState([]);   // all tests
   const [poolProfile, setPoolProfile] = useState(DEFAULT_POOL);
@@ -152,6 +155,7 @@ export default function App() {
   // button (James, 6 Dec 2026: page first, not straight into the camera).
   const goLogTest = () => {
     setActiveView('tests');
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
   };
 
   // Opens the existing feedback panel. A new token each tap so closing
@@ -722,7 +726,8 @@ export default function App() {
   const openView = (view) => {
     setActiveView(view);
     setMobileDrawerOpen(false);
-    window.scrollTo?.({ top: 0 });
+    // Tapping the screen you are already on takes you back to its top too.
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
   };
   // "Done" on an equipment care job: save it as an event, so it is in the history and the record.
   const handleCareDone = async (task) => {
@@ -809,7 +814,7 @@ export default function App() {
     <div className="app-shell">
       {/* Top nav */}
       <nav className="topnav">
-        <button className="topnav-home" onClick={() => setActiveView('health')}>
+        <button className="topnav-home" onClick={() => openView('health')}>
           <LogoMark />
           <span className="topnav-wordmark">Your Pool Mate</span>
         </button>
@@ -830,7 +835,7 @@ export default function App() {
       <div className="app-body">
         <Sidebar
           activeView={activeView}
-          onNav={setActiveView}
+          onNav={openView}
           pendingActions={pendingActions}
           shopCount={shopCount}
           onHelp={() => setShowHelp(true)}
@@ -1132,7 +1137,7 @@ export default function App() {
       {/* Mobile bottom nav */}
       <MobileNav
         activeView={activeView}
-        onNav={(view) => { setActiveView(view); setMobileDrawerOpen(false); }}
+        onNav={openView}
         pendingActions={pendingActions}
         onMore={() => setMobileDrawerOpen(v => !v)}
         onLogTest={goLogTest}
@@ -1143,7 +1148,7 @@ export default function App() {
       {mobileDrawerOpen && (
         <MobileMoreDrawer
           activeView={activeView}
-          onNav={setActiveView}
+          onNav={openView}
           onClose={() => setMobileDrawerOpen(false)}
           onHelp={() => setShowHelp(true)}
           onFeedback={openFeedback}

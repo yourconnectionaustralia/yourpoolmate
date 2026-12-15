@@ -174,26 +174,23 @@ export function ThirtyDays({ tests, events, onOpen }) {
   );
 }
 
-export function ThisMonth({ climate, pumpHours, volumeL, turnover }) {
-  const [collapsed, toggle] = useCollapsed('this-month');
+// How long to run the pump. The month's average temperature and UV used to sit
+// here too; real weather has its own card now (James, 15 Dec 2026). Those
+// averages still set the chlorine aim in lib/plan.js, they just aren't shown.
+export function PumpHours({ climate, pumpHours, volumeL, turnover }) {
+  const [collapsed, toggle] = useCollapsed('pump-hours');
   return (
-    <section className="card-section this-month" aria-label="This month">
+    <section className="card-section pump-hours" aria-label="Pump hours">
       <div className="section-head">
-        <div>
-          <p className="section-eyebrow">This month</p>
-          <h2 className="plan-h2">{climate.summary}</h2>
-        </div>
-        <CollapseButton collapsed={collapsed} onToggle={toggle} name="This month" controls="this-month-body" />
+        <h2 className="plan-h2">{pumpHours ? `Pump: ${pumpHours} hours a day` : `Pump: ${climate.pumpHours} a day in ${climate.season.toLowerCase()}`}</h2>
+        <CollapseButton collapsed={collapsed} onToggle={toggle} name="Pump hours" controls="pump-hours-body" />
       </div>
-      {!collapsed && (<div id="this-month-body">
-      <p>{climate.advice}</p>
-      <p>
-        {climate.season} pump run: <strong>{pumpHours ? `${pumpHours} hours (yours)` : climate.pumpHours}</strong>
-        {volumeL > 0 && turnover > 0 ? `. One turnover of your pool takes about ${turnover} hours at a typical 200 L a minute.` : '.'}
-      </p>
-      <p>Got rooftop solar? Run the pump through the middle of the day, when your panels are making the most.</p>
-      <p className="plan-small">{climate.sourceNote}</p>
-      </div>)}
+      {!collapsed && (
+        <div id="pump-hours-body">
+          {volumeL > 0 && turnover > 0 && <p>One turnover of your pool takes about {turnover} hours at a typical 200 L a minute.</p>}
+          <p>Got rooftop solar? Run the pump through the middle of the day, when your panels are making the most.</p>
+        </div>
+      )}
     </section>
   );
 }

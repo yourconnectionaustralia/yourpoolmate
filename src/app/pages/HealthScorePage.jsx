@@ -5,7 +5,7 @@ import { goodWaterLine, waterLooksGood } from '../../lib/goodWaterLine.js';
 import { scoreChange } from '../../lib/scoreChange.js';
 import { testPrompt } from '../../lib/testPrompt.js';
 import { STATE_TIME_ZONE, turnoverHours } from '../../lib/plan.js';
-import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, ThisMonth, ToBuy } from '../../components/HomeCards.jsx';
+import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, PumpHours, ToBuy } from '../../components/HomeCards.jsx';
 import { fmtReading, formatRelative, melbourneGreeting } from '../helpers.js';
 import { Icon } from '../icons.jsx';
 import { RainCard, YardChecks } from '../../components/YardCards.jsx';
@@ -105,8 +105,8 @@ export function HealthScorePage({
   const poolLabel = poolProfile
     ? `${poolProfile.name} · ${(poolProfile.volumeL ?? (poolProfile.volumeKl || 0) * 1000).toLocaleString('en-AU')} L`
     : null;
-  const thisMonth = ctx && (
-    <ThisMonth climate={ctx.climate} pumpHours={ctx.pumpHours} volumeL={ctx.volumeL} turnover={turnoverHours(ctx.volumeL)} />
+  const pumpCard = ctx && (
+    <PumpHours climate={ctx.climate} pumpHours={ctx.pumpHours} volumeL={ctx.volumeL} turnover={turnoverHours(ctx.volumeL)} />
   );
 
   const timeZone = STATE_TIME_ZONE[ctx?.climate.state] ?? 'Australia/Melbourne';
@@ -144,7 +144,7 @@ export function HealthScorePage({
         {yard}
         {/* Green or cloudy before the first test? The fixer works without one. */}
         <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
-        {thisMonth}
+        {pumpCard}
       </div>
     );
   }
@@ -212,7 +212,7 @@ export function HealthScorePage({
       {/* The swim call card. The verdict leads, the score ring sits beside it
           in the same status colour, and the next dose is one tap below, all in
           the first screen on a phone. Real weather has its own card below
-          (src/app/weather); "This month" stays a labelled long-term average. */}
+          (src/app/weather); monthly averages are not shown. */}
       <section className={`card swim-hero swim-hero-${tone}`} data-held={rain ? '' : undefined} data-tour="hero" aria-labelledby="swim-title">
         <div className="swim-hero-top">
           <HealthScoreRing score={score} size={104} />
@@ -283,7 +283,7 @@ export function HealthScorePage({
       <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
 
       <ThirtyDays tests={tests} events={events} onOpen={onOpen} />
-      {thisMonth}
+      {pumpCard}
 
       <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
 
