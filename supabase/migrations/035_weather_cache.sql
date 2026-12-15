@@ -12,12 +12,12 @@
 CREATE TABLE IF NOT EXISTS public.weather_cache (
   postcode text PRIMARY KEY CHECK (postcode ~ '^[0-9]{4}$'),
   lat numeric NOT NULL CHECK (lat BETWEEN -44.5 AND -9),
-  lon numeric NOT NULL CHECK (lon BETWEEN 112 AND 154.5),
+  lon numeric NOT NULL CHECK (lon BETWEEN 112 AND 160),
   days jsonb NOT NULL CHECK (jsonb_typeof(days) = 'array' AND length(days::text) <= 8000),
   fetched_at timestamptz NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE public.weather_cache IS
-  'Daily weather per postcode from Open-Meteo (CC BY 4.0), refreshed every 3 hours by the pool-weather edge function. Service role only.';
+  'Daily weather per postcode from SILO and MET Norway (both CC BY 4.0), refreshed every 3 hours by the pool-weather edge function. Service role only.';
 ALTER TABLE public.weather_cache ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.weather_cache FROM anon, authenticated;
 

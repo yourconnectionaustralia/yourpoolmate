@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { CollapseButton, useCollapsed } from '../app/collapse.jsx';
 import { FLOOD_LINE, RAIN_STEPS } from '../lib/rain.js';
-import { weekday } from '../lib/weather.js';
+import { rainUpTo } from '../lib/weather.js';
 import { barrierNote, yardList } from '../lib/yardChecks.js';
 
 const FAILED = "That didn't save. Check your connection and try again.";
@@ -30,7 +30,7 @@ export function RainCard({ rain, onRain, onClear, fell = null }) {
     return (
       <section className="rain-ask" aria-label="Heavy rain">
         {fell
-          ? <p><strong>Did your pool get {weekday(fell.date)}'s rain?</strong> If so, your last test may be out of date.</p>
+          ? <p><strong>Did your pool get the rain up to {rainUpTo(fell.date)}?</strong> If so, your last test may be out of date.</p>
           : <p><strong>Had heavy rain?</strong> Your last test may be out of date.</p>}
         <button className="btn btn-ghost" disabled={busy !== ''} onClick={() => run('rain', onRain)}>
           {busy ? 'Saving…' : fell ? 'Yes, it did' : 'Yes, it poured'}

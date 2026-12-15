@@ -32,7 +32,7 @@ function Week({ title, days, scale, today, tested, picked, onPick }) {
             onClick={() => onPick(d.date)}
           >
             <span className="wx-name">{d.date === today ? 'Today' : shortDay(d.date)}</span>
-            <svg className="wx-sky" viewBox="0 0 24 24" aria-hidden="true" {...P}>{ART[sky(d.code).icon]}</svg>
+            <svg className="wx-sky" viewBox="0 0 24 24" aria-hidden="true" {...P}>{d.code !== null ? ART[sky(d.code).icon] : d.rain >= 1 ? ART.rain : null}</svg>
             <span className="wx-max">{d.max === null ? '' : `${d.max}°`}</span>
             <span className="wx-plot" aria-hidden="true">
               <span className="wx-mm">{d.rain >= 1 ? Math.round(d.rain) : ''}</span>
@@ -82,8 +82,10 @@ export function WeatherCard({ days, postcode, timeZone, tests = [], onOpenProfil
           <Week title="This week" days={next} {...week} />
           <p className="wx-detail" aria-live="polite"><strong>{shown.date === today ? 'Today' : longDate(shown.date)}.</strong> {dayText(shown, today)}.</p>
           <p className="wx-note">
-            Bars show rain in mm. Estimates for {postcode}, so your backyard may differ.{' '}
-            <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>
+            Bars show rain in mm for {postcode}. Your backyard may differ.
+            {past.length > 0 && <> Past rain is the 24 hours to 9am. Past days: <a href="https://www.longpaddock.qld.gov.au/silo/" target="_blank" rel="noopener noreferrer">SILO, Queensland Government</a>, from Bureau of Meteorology stations.</>}
+            {' '}Forecast: <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">data from MET Norway</a>.
+            {' '}{past.length > 0 ? 'Both' : 'Licence'} <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, summarised by us.
           </p>
         </div>
       )}
