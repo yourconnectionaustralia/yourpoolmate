@@ -592,6 +592,22 @@ export async function deleteShopItem(id) {
 
 // ── Your data: download everything, or delete the account ────
 
+// Every row, past the 1,000 the database returns at a time. A table that isn't
+// there yet (migration not run) counts as empty.
+async function allMine(table, userId, orderBy) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from(table).select('*').eq('user_id', userId)
+      .order(orderBy, { ascending: true }).order('id', { ascending: true }).range(from, from + 999);
+    if (error) {
+      if (isMissingSchema(error)) return [];
+      throw error;
+    }
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+
 export async function loadMyData(userId) {
   const [profile, pool, tests, equipment, events] = await Promise.all([
     loadUserProfile(userId),
@@ -607,6 +623,13 @@ export async function loadMyData(userId) {
     supabase.from('shop_items').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
   ]);
   for (const r of [shed, shop]) if (r.error && !isMissingSchema(r.error)) throw r.error;
+  // The privacy policy promises these in the download. Keep the two in step.
+  const [chats, messages, connections, readings] = await Promise.all([
+    allMine('chat_sessions', userId, 'created_at'),
+    allMine('chat_messages', userId, 'created_at'),
+    allMine('equipment_connections', userId, 'created_at'),
+    allMine('device_readings', userId, 'taken_at'),
+  ]);
   return {
     profile,
     pool: pool.data,
@@ -615,6 +638,7 @@ export async function loadMyData(userId) {
     events: events.data || [],
     shed: shed.data || [],
     shopping_list: shop.data || [],
+    chats, messages, connections, readings,
   };
 }
 

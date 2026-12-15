@@ -112,7 +112,7 @@ export default function MemberProfileForm({ initial, onSave }) {
       <input type="hidden" name="country" autoComplete="country" value="AU" readOnly />
       <div className="eyebrow" style={{ marginBottom: 12 }}>Your details</div>
       <p id="member-details-hint" className={styles.hint}>
-        Add your postcode so local tips can use it later, like heavy rain where you live.
+        Your postcode sets your state's conditions and your local weather. Weather services only get a map point for the postcode, never your details.
         First name, last name, address, and suburb can be left blank.
       </p>
 

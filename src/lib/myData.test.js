@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildMyData, deleteErrorMessage, isDeleteConfirmed, myDataFileName } from './myData.js';
 
 test('buildMyData: shapes account, keeps rows, no secrets', () => {
@@ -43,4 +44,16 @@ test('delete error messages are plain and never blame the member', () => {
     assert.ok(m.length > 20 && !m.includes('undefined'));
   }
   assert.match(deleteErrorMessage({ code: 'STRIPE' }), /nothing was deleted/);
+});
+
+test('chats and chlorinator readings are in the download', () => {
+  const d = buildMyData({ chats: [{ id: 'c1' }, { id: 'c2' }], messages: [{ id: 'm1', session_id: 'c1' }], connections: [{ provider: 'iaqualink' }], readings: [{ ph: 7.4 }] });
+  assert.deepEqual(d.askMate.map((c) => c.messages.length), [1, 0]);
+  assert.equal(d.iAquaLink.readings[0].ph, 7.4);
+  assert.deepEqual(buildMyData({}).askMate, []);
+});
+
+test('the privacy policy names every outside service that gets data from us', () => {
+  const policy = readFileSync(new URL('../../marketing/privacy.html', import.meta.url), 'utf8');
+  for (const name of ['Supabase', 'Cloudflare', 'SILO', 'MET Norway', 'Zodiac', 'Stripe', 'Anthropic', 'Resend', 'Google Analytics', 'Google Fonts', 'Continue with Google']) assert.ok(policy.includes(name), name);
 });

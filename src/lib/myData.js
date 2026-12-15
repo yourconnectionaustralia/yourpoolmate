@@ -1,5 +1,6 @@
-// "Download all my data": everything the app holds about a member, as one JSON
-// file they can keep. Pure shaping here; fetching is db.loadMyData.
+// "Download all my data": a member's details, pool records, Ask Mate chats and
+// chlorinator readings, as one JSON file they can keep. The privacy policy lists
+// what is in it (marketing/privacy.html), so change both together. Pure shaping here; fetching is db.loadMyData.
 
 const pickProfile = (p) => ({
   firstName: p?.first_name ?? null,
@@ -9,9 +10,9 @@ const pickProfile = (p) => ({
   postcode: p?.postcode ?? null,
 });
 
-export function buildMyData({ email, profile, pool, tests, equipment, events, shed, shopping_list: shoppingList, now = new Date() }) {
+export function buildMyData({ email, profile, pool, tests, equipment, events, shed, shopping_list: shoppingList, chats, messages, connections, readings, now = new Date() }) {
   return {
-    about: 'Your Pool Mate: a copy of the information held about your account. Printout photos are not inside this file; the PDF water record on the Chemistry page includes them.',
+    about: 'Your Pool Mate: a copy of the details and records in your account. Printout photos are not inside this file; the PDF water record on the Chemistry page includes them. For feedback you sent or scan records, email hello@yourpoolmate.com.au.',
     exportedAt: now.toISOString(),
     account: {
       email: email || null,
@@ -32,6 +33,9 @@ export function buildMyData({ email, profile, pool, tests, equipment, events, sh
     events: events || [],
     shed: shed || [],
     shoppingList: shoppingList || [],
+    askMate: (chats || []).map((c) => ({ ...c, messages: (messages || []).filter((m) => m.session_id === c.id) })),
+    // The encrypted sign-in token lives in a table members can't read, so it is never here.
+    iAquaLink: { connections: connections || [], readings: readings || [] },
   };
 }
 

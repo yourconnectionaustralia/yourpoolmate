@@ -235,6 +235,12 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 
 ---
 
+## PRIVACY POLICY
+
+Any change that sends data to a new outside service, or stores something new about a member, updates `marketing/privacy.html` in the same pull request: what is collected, how it is used, who gets it, how long it stays, and the date at the top. Keep `loadMyData` (the download) and account deletion in step with it.
+
+---
+
 ## INVIOLABLE PRINCIPLES
 
 These are never up for debate within a session:
