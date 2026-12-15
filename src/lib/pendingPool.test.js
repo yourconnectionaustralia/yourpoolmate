@@ -85,3 +85,10 @@ test('Figure-8 and Other are no longer shape choices', () => {
   assert.equal(cleanPoolAnswers({ shape: 'Other' }).shape, '')
   assert.equal(cleanPoolAnswers({ shape: 'L-shaped' }).shape, 'L-shaped')
 })
+
+test('a homepage dose check link fills in litres and sanitiser, and nothing odd gets through', async () => {
+  const { poolAnswersFromLink } = await import('./pendingPool.js')
+  const a = poolAnswersFromLink('?litres=50000&pool=salt')
+  assert.deepEqual([a.volumeL, a.sanitiser, a.type], [50000, 'Saltwater chlorinator', ''])
+  for (const bad of ['', '?test=1', '?litres=abc', '?litres=-4&pool=<b>', '?litres=99999999']) assert.equal(poolAnswersFromLink(bad), null, bad)
+})

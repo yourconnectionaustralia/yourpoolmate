@@ -33,7 +33,7 @@ He arrives with formed strategic positions and uses Claude to produce **deployab
 
 ## THE CUSTOMER
 
-**Primary:** Australian residential pool owner, **55–70 years old**
+**Primary:** Australian residential pool owner, **35 and over** (was 55–70; changed Nov 2026)
 - Pain: confused by pool chemistry, over-reliant on pool shop, quietly anxious their pool isn't safe, worried they're wasting money on chemicals they don't need
 - Deeper motivations (in order of emotional power):
   1. **Independence from the pool shop** — resentment at dependency and cost
@@ -129,12 +129,15 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 
 ## BRAND & DESIGN SYSTEM
 
-- **Typography:** Inter (UI text + all body) + Newsreader (headings only)
-- **Colour architecture:** Neutral-first tokens. Ocean (#0077B6), Sky (#00B4D8), Foam (#90E0EF) for accents.
-- **Logo:** Droplet Node Flat v3 SVG — flat design, Sky-to-Ocean gradient, five-node layout
-- **Component pattern:** Notion-influenced, clean, minimal
+**Full rules: `docs/DESIGN_SPEC.md`.** In short:
+
+- **Typography:** Albert Sans only, with tabular numerals. Amounts are the biggest thing on the card.
+- **Colour:** flat ocean #0B7799, depth #063B4C, mist #EAF6FA, sand #F5F1EA, ink #13262E, mid #4E6671. Yellow #FFD166 is only for the way in (start buttons, undo). Green, amber and red are only for water status. No gradients.
+- **Signature:** the waterline tile band (`marketing/img/waterline.svg`) and the tiled pool floor on dark sections.
+- **Logo:** the ring with a waterline (`public/logo.svg`, `WaveMark`)
+- **Never:** emoji as icons, capsule-shaped labels, em or en dashes in site copy, #0E7490 (a competitor's teal)
 - **Mode:** Light mode is the consumer default (outdoor Australian sunlight usability)
-- **Accessibility:** 44px tap targets, 4.5:1 contrast ratio, system font scaling — non-negotiable
+- **Accessibility:** 48px tap targets (44px is the floor), 4.5:1 contrast ratio, system font scaling — non-negotiable
 
 **Tone of voice:**
 - Knowledgeable mate who owns a pool. Not a brand. Not a corporate.
@@ -162,6 +165,8 @@ B2B pitch threshold: **≥ 50 active users in the shop's postcode cluster.** Do 
 | v3 (Oct 2026): Plan tab, safe-to-swim call, one-tap next dose, My Shed, receipt scan, shopping list, Costs, share-a-report link, pinned shortcuts, pump/chlorinator settings | ✅ Built — ported from the staging Worker into the live stack. Needs migration 021 applied (Deploy Supabase → Run workflow). See `docs/V3_RELEASE.md` |
 
 **UI refresh (Dec 2026):** bottom bar Today · History · Test (test tube) · Ask Mate · More; Test opens the Test page with "Read my test strip" as the first button (a connected iAquaLink card sits under the ways in); the logo wave (`WaveMark`/`WaveLoader` in `src/app/visuals.jsx`) is the only loader; Home sections minimise with a "−" (`src/app/collapse.jsx`, remembered per device; the swim call never minimises). App text colours are the email palette: ink #13262E, mid #4E6671, depth #063B4C, ocean #0B7799.
+
+**Outdoor upgrade (Dec 2026):** the next dose reads "Add 2.1 kg bicarb soda" with a "Done, I added it" button. "Had heavy rain?" on Home saves a `heavy_rain` pool event and puts the old swim call and plan on hold until a new test (`src/lib/rain.js`; it never softens a no-swim). "Around the pool" checks for gate, fence line, basket and water level, saved as `care_*` events, with Victoria's 4-year certificate reminder (`src/lib/yardChecks.js`). Litres typos are caught with a one-tap fix (`src/lib/volumeCheck.js`). Removing equipment or a log entry has Undo. The homepage dose check runs `plan.js` through `src/lib/doseCheck.js`: after changing any file in `scripts/tool-modules.js`, copy it to `marketing/tools/lib/` (a test fails if they differ). Its button opens sign-up with `?litres=&pool=` filled in. No migration needed.
 
 **Connect my iAquaLink (beta, Dec 2026):** Zodiac eXO / iAqua chlorinators. Setup page card (salt pools) → in-app iAquaLink sign-in → `iaqualink` edge function keeps an AES-GCM encrypted token (secret `IAQUALINK_TOKEN_KEY`, never the password) in `equipment_connection_secrets` (service role only). Water Tests page reads the chlorinator on open (`src/app/iaqualink/`), "Use in my test" fills empty pH/salt; tests link the pull via `water_tests.device_reading_id`. Unofficial API (same calls as the iAquaLink app, per iaqualink-py): read-only, rate limited, may break if Zodiac changes it. Migration 033.
 

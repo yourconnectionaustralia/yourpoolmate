@@ -14,6 +14,8 @@
 //  - visualViewport sizing keeps the nav row above the iOS keyboard and
 //    Safari's bottom toolbar.
 
+import VolumeHint from './VolumeHint.jsx'
+import { volumeIssue } from '../lib/volumeCheck.js'
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -136,7 +138,7 @@ export function GuestOnboarding({ onComplete, onDismiss }) {
         .upsert({
           user_id: user.id,
           pool_shape: form.pool_shape || null,
-          volume_litres: form.volume_litres ? parseInt(form.volume_litres, 10) : null,
+          volume_litres: form.volume_litres && !volumeIssue(form.volume_litres)?.block ? parseInt(form.volume_litres, 10) : null,
           sanitiser_type: form.sanitiser_type || null,
           filter_type: form.filter_type || null,
           has_heater: form.has_heater,
@@ -418,9 +420,11 @@ function StepPoolBasics({ form, set }) {
           onChange={e => set('volume_litres', e.target.value)}
           onBlur={e => {
             const n = parseFloat(e.target.value)
-            if (n > 0) set('volume_litres', String(Math.round(n / 2500) * 2500))
+            // Rounding "50" (kilolitres) to the nearest 2,500 used to wipe it to 0.
+            if (n > 0 && !volumeIssue(n)) set('volume_litres', String(Math.round(n / 2500) * 2500))
           }}
         />
+        <VolumeHint value={form.volume_litres} onFix={v => set('volume_litres', v)} />
 
         <details className={styles.calcGuide}>
           <summary className={styles.calcSummary}>Not sure? Work it out in 10 seconds</summary>

@@ -20,6 +20,7 @@
 import { useState } from 'react';
 import styles from './WaterTrendChart.module.css';
 import { isCareEvent } from '../lib/equipmentCare.js';
+import { eventLabel } from '../lib/recordExport.js';
 import { DAY_MS, availablePresets, toDay, trendWindow } from '../lib/trendRange.js';
 
 // ── Series config ────────────────────────────────────────────
@@ -57,9 +58,10 @@ function eventStyle(type) {
     case 'new_equipment':   return { color: 'var(--color-sky)',  code: 'E', label: 'New equipment' };
     case 'drain_refill':    return { color: 'var(--blue)',       code: 'D', label: 'Drain / refill' };
     case 'treatment':       return { color: 'var(--green)',      code: 'T', label: 'Treatment' };
+    case 'heavy_rain':      return { color: 'var(--blue)',       code: 'R', label: 'Heavy rain' };
     case 'job_note':        return { color: 'var(--color-sky)',  code: 'J', label: 'Jobs done' };
     default:
-      if (isCareEvent(type)) return { color: 'var(--color-sky)', code: 'C', label: 'Equipment care' };
+      if (isCareEvent(type)) return { color: 'var(--color-sky)', code: 'C', label: eventLabel(type) };
       return { color: 'var(--gray-mid)',   code: '•', label: 'Event' };
   }
 }

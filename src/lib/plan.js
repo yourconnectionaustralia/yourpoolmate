@@ -771,6 +771,12 @@ export function shortProduct(name) {
   return String(name || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+// The name on the bag: "bicarb soda", not "buffer / bicarb soda".
+export function everydayName(name) {
+  const short = shortProduct(name);
+  return { 'buffer / bicarb soda': 'bicarb soda', 'stabiliser / conditioner': 'pool stabiliser' }[short] ?? short;
+}
+
 export function doseLabel(o) {
   if (o?.summary) return o.summary;
   return o?.amount ? `${o.amount} ${shortProduct(o.name)}` : shortProduct(o?.name).replace(/^\w/, (c) => c.toUpperCase());

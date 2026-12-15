@@ -65,6 +65,18 @@ export function poolProfileFromAnswers(a) {
   }
 }
 
+/**
+ * The homepage dose check links here with the pool the visitor just set up:
+ * /?litres=50000&pool=salt. Their litres and sanitiser are already filled in
+ * when the sign-up questions open. Null when the link carries neither.
+ */
+export function poolAnswersFromLink(search = '') {
+  const q = new URLSearchParams(search)
+  const sanitiser = { salt: 'Saltwater chlorinator', chlorine: 'Chlorine (granular/liquid)' }[q.get('pool')] || ''
+  const answers = cleanPoolAnswers({ volumeL: q.get('litres'), sanitiser })
+  return answers.volumeL || answers.sanitiser ? answers : null
+}
+
 export function savePendingPool(answers, storage = globalThis.localStorage, now = Date.now()) {
   try {
     storage?.setItem(PENDING_POOL_KEY, JSON.stringify({ savedAt: now, answers: cleanPoolAnswers(answers) }))

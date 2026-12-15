@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { CollapseButton, useCollapsed } from '../app/collapse.jsx';
-import { doseLabel, isBuyable } from '../lib/plan.js';
+import { doseLabel, everydayName, isBuyable } from '../lib/plan.js';
 import { periodWindow, scoreSummary, spendTotal, spendBuckets, formatAud, productName } from '../lib/shed.js';
 
 export const SWIM_PILL = { good: 'Swim-ready', wait: 'Hold off', stale: 'Test first', unknown: 'Test first' };
@@ -41,12 +41,17 @@ export function SwimCall({ plan, next, doneCount, done = {}, skipped = {}, passe
         </>
       )}
 
-      {next && option ? (
+      {plan.rain ? (
+        <div className="swim-next">
+          <p className="swim-detail">Your plan was worked out before the rain, so it is on hold until you test.</p>
+          <button className="btn btn-primary btn-block swim-dose" onClick={onLogTest}>Test the water</button>
+        </div>
+      ) : next && option ? (
         <div className="swim-next">
           {plan.steps.length > 1 && (
             <div className="swim-progress">
               <p className="swim-progress-text">
-                {doneCount} of {plan.steps.length} added
+                Step {Math.min(doneCount + 1, plan.steps.length)} of {plan.steps.length}
               </p>
               <div className="plan-progress-bar" aria-hidden="true">
                 {plan.steps.map((s) => (
@@ -55,12 +60,23 @@ export function SwimCall({ plan, next, doneCount, done = {}, skipped = {}, passe
               </div>
             </div>
           )}
-          <p className="swim-next-label">{showHeader ? 'Next · ' : 'Your next step · '}{next.action}</p>
+          {/* The instruction first, in the biggest type on the card. The button
+              under it only records that it was done. */}
+          <p className="swim-next-label">{next.action}</p>
+          {isBuyable(option) ? (
+            <p className="dose-line">
+              <span className="dose-verb">Add</span>{' '}
+              <span className="dose-amount">{option.amount}</span>{' '}
+              <span className="dose-product">{everydayName(option.name)}</span>
+            </p>
+          ) : (
+            <p className="dose-line"><span className="dose-product">{doseLabel(option)}</span></p>
+          )}
           {(plan.beforeYouAdd ?? []).map((w) => (
             <p key={w} className="swim-detail">{w}</p>
           ))}
           <button className="btn btn-primary btn-block swim-dose" disabled={busy} onClick={add}>
-            {isBuyable(option) ? `I added ${doseLabel(option)}` : `Done: ${doseLabel(option)}`}
+            {busy ? 'Saving…' : isBuyable(option) ? 'Done, I added it' : "Done, that's set"}
           </button>
           <button className="btn btn-ghost btn-block" onClick={onOpenPlan}>
             {next.options.length > 1 ? 'Other options and safety' : 'Safety and the full plan'}
@@ -175,6 +191,7 @@ export function ThisMonth({ climate, pumpHours, volumeL, turnover }) {
         {climate.season} pump run: <strong>{pumpHours ? `${pumpHours} hours (yours)` : climate.pumpHours}</strong>
         {volumeL > 0 && turnover > 0 ? `. One turnover of your pool takes about ${turnover} hours at a typical 200 L a minute.` : '.'}
       </p>
+      <p>Got rooftop solar? Run the pump through the middle of the day, when your panels are making the most.</p>
       <p className="plan-small">{climate.sourceNote}</p>
       </div>)}
     </section>

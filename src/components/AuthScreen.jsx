@@ -12,7 +12,7 @@ import {
   passwordProblem,
 } from '../lib/passwordRules.js'
 import PoolFirstSetup, { StepCount, SIGNUP_TOTAL_STEPS } from './PoolFirstSetup.jsx'
-import { EMPTY_POOL_ANSWERS, hasPoolAnswers, loadPendingPool, savePendingPool } from '../lib/pendingPool.js'
+import { EMPTY_POOL_ANSWERS, hasPoolAnswers, loadPendingPool, poolAnswersFromLink, savePendingPool } from '../lib/pendingPool.js'
 
 // Seconds Supabase enforces between confirmation-email resends for the
 // same address. Calling sooner returns an error, so the button is gated.
@@ -201,10 +201,13 @@ export default function AuthScreen() {
     recoveryMode
   } = useAuth()
 
-  const [mode, setMode] = useState('start') // 'start' | 'pool' | 'signup' | 'login' | 'magic' | 'reset'
+  // Came from the homepage dose check: their pool is in the link, so go
+  // straight to the pool questions with it filled in (lib/pendingPool.js).
+  const [linkedPool] = useState(() => poolAnswersFromLink(globalThis.location?.search))
+  const [mode, setMode] = useState(linkedPool ? 'pool' : 'start') // 'start' | 'pool' | 'signup' | 'login' | 'magic' | 'reset'
   // Pool-first sign-up: answers from an earlier, unfinished attempt on this
   // device are picked back up so the owner doesn't type them twice.
-  const [poolAnswers, setPoolAnswers] = useState(() => ({ ...EMPTY_POOL_ANSWERS, ...(loadPendingPool() || {}) }))
+  const [poolAnswers, setPoolAnswers] = useState(() => linkedPool || loadPendingPool() || EMPTY_POOL_ANSWERS)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')

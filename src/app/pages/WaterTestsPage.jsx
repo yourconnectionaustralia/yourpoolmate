@@ -29,7 +29,7 @@ export function writeDoseIds(testKey, ids) {
   } catch { /* non-fatal */ }
 }
 
-export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [], onOpenSetup }) {
+export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [], onOpenSetup, rain = null }) {
   const [showForm, setShowForm] = useState(false);
   const EMPTY_FORM = {
     freeChlor: '', totalChlor: '', pH: '', alkalinity: '', cyanuricAcid: '', calciumHardness: '',
@@ -166,6 +166,14 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
     <div>
       <h1 className="page-title">Water Tests</h1>
       <p className="page-subtitle">Log a test. Every one is saved to your pool's record.</p>
+
+      {rain && (
+        <div className="callout callout-info test-prompt" role="status">
+          <div className="callout-body">
+            <strong>Testing after the rain.</strong> Run the pump for a few hours first so the rainwater mixes in, then take your sample from elbow depth, away from the return jets. Chlorine and pH matter most.
+          </div>
+        </div>
+      )}
 
       {/* The test strip reader is the first way in (the Test button opens this
           page). A pool shop printout and speaking the readings sit under it,

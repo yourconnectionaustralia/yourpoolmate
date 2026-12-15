@@ -1,3 +1,4 @@
+import { eventLabel } from '../../lib/recordExport.js';
 import { useState } from 'react';
 import { PoolIcon } from '../../components/PoolIcon.jsx';
 import WaterTrendChart from '../../components/WaterTrendChart.jsx';
@@ -25,7 +26,7 @@ const EVENT_TYPE_OPTIONS = [
 ];
 
 function eventMeta(type) {
-  if (isCareEvent(type)) return { color: 'var(--color-sky)', label: 'Equipment care' };
+  if (isCareEvent(type)) return { color: 'var(--color-sky)', label: eventLabel(type) };
   return {
     green_treatment: { color: 'var(--green)',     label: 'Green-pool treatment' },
     shock:           { color: 'var(--blue)',      label: 'Shock dose' },
@@ -34,6 +35,7 @@ function eventMeta(type) {
     drain_refill:    { color: 'var(--blue)',      label: 'Drain / refill' },
     treatment:       { color: 'var(--green)',     label: 'Treatment' },
     job_note:        { color: 'var(--color-sky)', label: 'Jobs done' },
+    heavy_rain:      { color: 'var(--blue)',      label: 'Weather' },
     custom:          { color: 'var(--gray-mid)',  label: 'Event' },
   }[type] || { color: 'var(--gray-mid)', label: 'Event' };
 }
