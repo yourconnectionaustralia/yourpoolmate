@@ -4,11 +4,13 @@ import { emptyTestHeadline } from '../../lib/emptyTestHeadline.js';
 import { goodWaterLine, waterLooksGood } from '../../lib/goodWaterLine.js';
 import { scoreChange } from '../../lib/scoreChange.js';
 import { testPrompt } from '../../lib/testPrompt.js';
-import { turnoverHours } from '../../lib/plan.js';
+import { STATE_TIME_ZONE, turnoverHours } from '../../lib/plan.js';
 import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, ThisMonth, ToBuy } from '../../components/HomeCards.jsx';
 import { fmtReading, formatRelative, melbourneGreeting } from '../helpers.js';
 import { Icon } from '../icons.jsx';
 import { RainCard, YardChecks } from '../../components/YardCards.jsx';
+import { WeatherCard } from '../weather/WeatherCard.jsx';
+import { heavyRainSince, localDay } from '../../lib/weather.js';
 import { HealthScoreRing } from '../visuals.jsx';
 import { CollapseButton, useCollapsed } from '../collapse.jsx';
 
@@ -96,6 +98,7 @@ export function HealthScorePage({
   testData, poolProfile, events = [], onLogFirst, onLogTest, user, reminderOffer = null, careDue = [], onOpenCare, onOpenFixer,
   plan, next, doneCount = 0, done = {}, skipped = {}, passed = {}, shopCount = 0, onAdded, onOpen, ctx, tests = [], low = [], pins = [], badges = {},
   afterTest = null, toBuy = [], retest = null, rain = null, onRain, onClearRain, onYardDone,
+  weather = null, postcode = '',
 }) {
   const greeting = useHomeGreeting(user);
   const lastTest = testData?.createdAt;
@@ -104,6 +107,11 @@ export function HealthScorePage({
     : null;
   const thisMonth = ctx && (
     <ThisMonth climate={ctx.climate} pumpHours={ctx.pumpHours} volumeL={ctx.volumeL} turnover={turnoverHours(ctx.volumeL)} />
+  );
+
+  const timeZone = STATE_TIME_ZONE[ctx?.climate.state] ?? 'Australia/Melbourne';
+  const weatherCard = (
+    <WeatherCard days={weather} postcode={postcode} timeZone={timeZone} tests={tests} onOpenProfile={() => onOpen('profile')} />
   );
 
   const yard = (
@@ -132,6 +140,7 @@ export function HealthScorePage({
         </div>
         <ToBuy items={toBuy} onOpen={onOpen} />
         <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
+        {weatherCard}
         {yard}
         {/* Green or cloudy before the first test? The fixer works without one. */}
         <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
@@ -202,9 +211,8 @@ export function HealthScorePage({
 
       {/* The swim call card. The verdict leads, the score ring sits beside it
           in the same status colour, and the next dose is one tap below, all in
-          the first screen on a phone. Local conditions are typical-month
-          averages, labelled as such on the "This month" card — this app does
-          not store or invent weather. */}
+          the first screen on a phone. Real weather has its own card below
+          (src/app/weather); "This month" stays a labelled long-term average. */}
       <section className={`card swim-hero swim-hero-${tone}`} data-held={rain ? '' : undefined} data-tour="hero" aria-labelledby="swim-title">
         <div className="swim-hero-top">
           <HealthScoreRing score={score} size={104} />
@@ -238,7 +246,14 @@ export function HealthScorePage({
         />
       </section>
 
-      <RainCard rain={rain} onRain={onRain} onClear={onClearRain} />
+      <RainCard
+        rain={rain}
+        onRain={onRain}
+        onClear={onClearRain}
+        fell={heavyRainSince(weather, localDay(lastTest, timeZone), localDay(Date.now(), timeZone))}
+      />
+
+      {weatherCard}
 
       {/* The swim card already sends them to the list when the plan is only waiting on a shop run. */}
       {(next || shopCount === 0) && <ToBuy items={toBuy} onOpen={onOpen} />}

@@ -4,8 +4,9 @@
 // the last test until there is a new one.
 //
 // Heavy rain dilutes chlorine, moves pH and washes dirt in, so a swim call or
-// a dose worked out from a test before the rain is out of date. The app has no
-// weather feed and never claims one. The owner taps, it is saved as a pool
+// a dose worked out from a test before the rain is out of date. The app may
+// ask, when the weather for their postcode shows heavy rain (src/lib/weather.js),
+// but only the owner's tap counts: rain can miss a street. It is saved as a pool
 // event (type 'heavy_rain', no new table), and the next test clears it.
 
 export const RAIN_TYPE = 'heavy_rain';

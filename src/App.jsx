@@ -20,6 +20,7 @@ import { cleanNav } from './lib/navSlots.js';
 import { chatContext } from './lib/chatContext.js';
 import { doseEventFor, retestPrompt } from './lib/doseLog.js';
 import { buildPlan, optionAmount, planContext } from './lib/plan.js';
+import { useWeather } from './app/weather/useWeather.js';
 import { planAfterRain, rainEventFor, rainSince } from './lib/rain.js';
 import { drawForDose, hasPrice, lowStock, planShortfall, productKeyForDose, shedWithStock } from './lib/shed.js';
 import { nextOpenStep as nextStep, passedFor, readPassed, setPassed, writePassed } from './lib/passedSteps.js';
@@ -306,6 +307,10 @@ export default function App() {
 
   // Salt/mineral target band from the owner's chlorinator (null = app default).
   const saltRange = saltRangeForEquipment(equipment);
+
+  // Real weather for their postcode; null until it arrives (or if it can't).
+  const postcode = /^\d{4}$/.test(String(memberDetails?.postcode ?? '').trim()) ? String(memberDetails.postcode).trim() : '';
+  const weather = useWeather(postcode, dataReady);
 
   // ── The plan for the latest test ──────────────────────────
   // Climate comes from the member's postcode (state) and the month.
@@ -867,6 +872,8 @@ export default function App() {
               onRain={handleRain}
               onClearRain={handleClearRain}
               onYardDone={handleCareDone}
+              weather={weather}
+              postcode={postcode}
               reminderOffer={<ReminderOffer prefs={reminderPrefs} testCount={testHistory.length} lastTestAt={testData?.createdAt} onSave={handleSaveReminders} />}
             />
           )}

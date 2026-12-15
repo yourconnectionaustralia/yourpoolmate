@@ -53,5 +53,8 @@ test('brand rules: one h1, no emoji, no em or en dashes, no capsules, no gradien
   assert.doesNotMatch(html, /999px|radial-gradient/);
   assert.doesNotMatch(html, /#0E7490|Plus Jakarta|JetBrains/i); // another pool app's teal
   assert.match(visible, /doesn't decide a claim/);
+  // Home pools only, and one highlighted phrase per section heading (James, 15 Dec 2026).
+  assert.doesNotMatch(html, /lane/i);
+  for (const [h] of visible.matchAll(/<h[12] id="(?!check-title)[\s\S]*?<\/h[12]>/g)) assert.equal((h.match(/class="hl"/g) || []).length, 1, h);
   for (const [, src] of html.matchAll(/src="(\/img\/[^"]+)"/g)) assert.ok(existsSync(new URL(`../../marketing${src}`, import.meta.url)), src);
 });

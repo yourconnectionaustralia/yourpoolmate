@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { CollapseButton, useCollapsed } from '../app/collapse.jsx';
 import { FLOOD_LINE, RAIN_STEPS } from '../lib/rain.js';
+import { weekday } from '../lib/weather.js';
 import { barrierNote, yardList } from '../lib/yardChecks.js';
 
 const FAILED = "That didn't save. Check your connection and try again.";
@@ -23,14 +24,16 @@ function useSave() {
   return { busy, problem, run };
 }
 
-export function RainCard({ rain, onRain, onClear }) {
+export function RainCard({ rain, onRain, onClear, fell = null }) {
   const { busy, problem, run } = useSave();
   if (!rain) {
     return (
       <section className="rain-ask" aria-label="Heavy rain">
-        <p><strong>Had heavy rain?</strong> Your last test may be out of date.</p>
+        {fell
+          ? <p><strong>Did your pool get {weekday(fell.date)}'s rain?</strong> If so, your last test may be out of date.</p>
+          : <p><strong>Had heavy rain?</strong> Your last test may be out of date.</p>}
         <button className="btn btn-ghost" disabled={busy !== ''} onClick={() => run('rain', onRain)}>
-          {busy ? 'Saving…' : 'Yes, it poured'}
+          {busy ? 'Saving…' : fell ? 'Yes, it did' : 'Yes, it poured'}
         </button>
         {problem && <p role="alert" className="test-editor-problem">{problem}</p>}
       </section>
