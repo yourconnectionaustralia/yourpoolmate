@@ -5,12 +5,17 @@
 // inbox.email.received, inbox.email.sent). It:
 //   1. checks the Resend signature (no Supabase JWT: deploy with --no-verify-jwt),
 //   2. logs the thread as a ticket (YPM-1001…) and the email against it,
-//   3. sends ONE automatic acknowledgement on a new ticket, only when
-//      app_config.support_auto_ack = 'on' (off by default).
-// It never answers the question itself. Answers are drafted for James to
-// approve (docs/SUPPORT_AUTOMATION.md).
+//   3. on a new request, asks Claude to sort it and draft a reply,
+//   4. sends ONE automatic email on a new ticket:
+//      - a confident, checked how-to answer when app_config.support_auto_answer
+//        and support_auto_ack are both 'on' (_shared/support-answer.js), else
+//      - the "got it" acknowledgement when support_auto_ack = 'on'.
+//      Both are off by default. Anything not answered is left as a draft on
+//      the thread for James (docs/SUPPORT_AUTOMATION.md).
 //
 // Secrets: RESEND_API_KEY, RESEND_SUPPORT_WEBHOOK_SECRET (whsec_…),
+// ANTHROPIC_API_KEY (already set for OCR; without it nothing is drafted),
+// SUPPORT_MODEL (optional, default claude-haiku-5-5),
 // SUPPORT_INBOX (optional: inbox id or address; other inboxes are ignored),
 // plus the auto-provided SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
 
@@ -19,6 +24,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import {
   ackDecision, ackText, clipBody, looksUrgent, parseAddress, verifyWebhook,
 } from "../_shared/support-inbound.js"
+import {
+  ANSWER_SYSTEM_PROMPT, answerUserMessage, autoAnswerDecision, autoAnswerText, parseModelAnswer,
+} from "../_shared/support-answer.js"
 
 const MAX_BODY_BYTES = 256 * 1024
 const RESEND = "https://api.resend.com"
@@ -48,9 +56,44 @@ async function resend(path: string, key: string, init: RequestInit = {}) {
   return res.json()
 }
 
-async function autoAckOn(db: Db) {
-  const { data } = await db.from("app_config").select("value").eq("key", "support_auto_ack").maybeSingle()
+const AUTO_NOTE = "auto-answered (how-to)"
+
+async function configOn(db: Db, key: string) {
+  const { data } = await db.from("app_config").select("value").eq("key", key).maybeSingle()
   return data?.value === "on"
+}
+
+// Sort the email and draft a reply. null on any failure: the email is then
+// only logged and acknowledged, never answered.
+async function askClaude(email: { fromName: string | null; subject: string | null; text: string }) {
+  const apiKey = Deno.env.get("ANTHROPIC_API_KEY") ?? ""
+  if (!apiKey) return null
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: (Deno.env.get("SUPPORT_MODEL") ?? "").trim() || "claude-haiku-5-5",
+        max_tokens: 2000,
+        output_config: { effort: "low" },
+        system: [{ type: "text", text: ANSWER_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+        messages: [{ role: "user", content: answerUserMessage(email) }],
+      }),
+      signal: AbortSignal.timeout(60_000),
+    })
+    if (!res.ok) {
+      console.error("support-inbound: Claude error", res.status, (await res.text()).slice(0, 300))
+      return null
+    }
+    const data = await res.json()
+    if (data?.stop_reason !== "end_turn") return null
+    // deno-lint-ignore no-explicit-any
+    const out = (data?.content ?? []).filter((b: any) => b?.type === "text").map((b: any) => b.text).join("")
+    return parseModelAnswer(out)
+  } catch (e) {
+    console.error("support-inbound: Claude call failed", String(e))
+    return null
+  }
 }
 
 serve(async (req: Request) => {
@@ -150,23 +193,74 @@ serve(async (req: Request) => {
   const { count } = await db.from("support_tickets").select("id", { count: "exact", head: true })
     .eq("customer_email", sender.email).gte("acknowledged_at", since)
 
-  const decision = ackDecision({
-    enabled: await autoAckOn(db),
+  const ackInput = {
     isNewTicket,
     alreadyAcked: !!ticket.acknowledged_at,
     senderAcksLastDay: count ?? 0,
     fromEmail: sender.email,
     subject,
     folder: d.thread?.folder,
-  })
-  if (!decision.send) return json({ ok: true, ticket: ticket.ref, ack: decision.reason })
+  }
+  // Same rules with the switch ignored: is this a real person's new request?
+  const ackable = ackDecision({ ...ackInput, enabled: true }).send
+  const ackOn = await configOn(db, "support_auto_ack")
 
-  // Claim the acknowledgement first, so two deliveries can't both send it.
+  // ── Read it, sort it, draft a reply (new real requests only) ──
+  let answer: ReturnType<typeof parseModelAnswer> = null
+  if (ackable) {
+    answer = await askClaude({ fromName: sender.name, subject, text })
+    if (answer) {
+      await db.from("support_tickets").update({
+        category: answer.category,
+        summary: answer.summary || null,
+        ...(answer.needsJames ? { status: "needs_james" } : {}),
+      }).eq("id", ticket.id)
+    }
+  }
+
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+  const { count: autoCount } = await db.from("support_tickets").select("id", { count: "exact", head: true })
+    .eq("internal_note", AUTO_NOTE).gte("acknowledged_at", hourAgo)
+  const auto = autoAnswerDecision({
+    enabled: ackOn && await configOn(db, "support_auto_answer"),
+    ackAllowed: ackable,
+    urgent,
+    answer,
+    subject,
+    text,
+    autoAnswersLastHour: autoCount ?? 0,
+  })
+  const ack = ackDecision({ ...ackInput, enabled: ackOn })
+
+  // Not sent automatically: leave the model's reply as a draft on the thread for James.
+  if (!auto.send && answer?.reply) {
+    try {
+      await resend(`/inboxes/${encodeURIComponent(d.inbox_id)}/drafts`, key, {
+        method: "POST",
+        headers: { "Idempotency-Key": `support-draft-${d.email_id}` },
+        body: JSON.stringify({ thread_id: d.thread_id, reply_to_email_id: d.email_id, text: answer.reply }),
+      })
+      if (!answer.needsJames) await db.from("support_tickets").update({ status: "drafted" }).eq("id", ticket.id)
+    } catch (e) {
+      console.error("support-inbound: draft failed", String(e))
+    }
+  }
+
+  if (!auto.send && !ack.send) return json({ ok: true, ticket: ticket.ref, ack: ack.reason, answer: auto.reason })
+
+  // Claim the ticket first, so two deliveries can't both send.
   const { data: claimed } = await db.from("support_tickets")
-    .update({ acknowledged_at: new Date().toISOString(), status: "acknowledged" })
+    .update({
+      acknowledged_at: new Date().toISOString(),
+      status: auto.send ? "waiting_on_customer" : (answer?.needsJames ? "needs_james" : answer?.reply ? "drafted" : "acknowledged"),
+      ...(auto.send ? { internal_note: AUTO_NOTE } : {}),
+    })
     .eq("id", ticket.id).is("acknowledged_at", null).select("id").maybeSingle()
   if (!claimed) return json({ ok: true, ticket: ticket.ref, ack: "already_acked" })
 
+  const replyText = auto.send
+    ? autoAnswerText({ reply: answer!.reply, ref: ticket.ref })
+    : ackText({ ref: ticket.ref, name: sender.name, urgent })
   try {
     await resend(
       `/inboxes/${encodeURIComponent(d.inbox_id)}/threads/${encodeURIComponent(d.thread_id)}/emails/${encodeURIComponent(d.email_id)}/reply`,
@@ -174,13 +268,13 @@ serve(async (req: Request) => {
       {
         method: "POST",
         headers: { "Idempotency-Key": `support-ack-${ticket.id}` },
-        body: JSON.stringify({ text: ackText({ ref: ticket.ref, name: sender.name, urgent }) }),
+        body: JSON.stringify({ text: replyText }),
       },
     )
   } catch (e) {
-    console.error("support-inbound: acknowledgement failed", String(e))
-    await db.from("support_tickets").update({ acknowledged_at: null, status: "new" }).eq("id", ticket.id)
+    console.error("support-inbound: automatic reply failed", String(e))
+    await db.from("support_tickets").update({ acknowledged_at: null, status: "new", internal_note: null }).eq("id", ticket.id)
     return json({ ok: true, ticket: ticket.ref, ack: "send_failed" })
   }
-  return json({ ok: true, ticket: ticket.ref, ack: "sent" })
+  return json({ ok: true, ticket: ticket.ref, sent: auto.send ? "answer" : "ack" })
 })

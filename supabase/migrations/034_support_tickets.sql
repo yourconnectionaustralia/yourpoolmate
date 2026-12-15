@@ -10,9 +10,9 @@
 --   public.support_messages  one row per email in or out
 --   public.support_queue     open tickets, oldest first (service role only)
 --
--- The automatic acknowledgement is OFF until James turns it on:
---   update public.app_config set value = 'on', updated_at = now() where key = 'support_auto_ack';
--- Turn it off again with value = 'off'.
+-- The automatic emails are OFF until James turns them on:
+--   update public.app_config set value = 'on', updated_at = now() where key in ('support_auto_ack', 'support_auto_answer');
+-- Turn either off again with value = 'off'.
 
 create sequence if not exists public.support_ticket_ref_seq start with 1001;
 
@@ -126,7 +126,9 @@ where t.status not in ('resolved', 'spam')
 order by (t.priority = 'urgent') desc, (t.priority = 'high') desc, t.created_at;
 revoke all on public.support_queue from anon, authenticated;
 
--- Kill switch for the automatic acknowledgement. Off until James says go.
+-- Switches for the automatic emails. Both off until James says go.
+--   support_auto_ack:    the "got it" note on a new request
+--   support_auto_answer: confident, checked how-to answers (needs support_auto_ack on too)
 insert into public.app_config (key, value)
-values ('support_auto_ack', 'off')
+values ('support_auto_ack', 'off'), ('support_auto_answer', 'off')
 on conflict (key) do nothing;
