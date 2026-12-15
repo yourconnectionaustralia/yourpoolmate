@@ -1,8 +1,9 @@
 // File: src/lib/weather.js
 //
 // What the weather means for the pool. Days come from the pool-weather edge
-// function (Open-Meteo). Past days are estimates for the area, not a gauge in
-// the owner's yard, so the app asks before it acts: rain on the chart never
+// function: past days from Bureau of Meteorology station readings (through
+// SILO), today onward from MET Norway's forecast. Neither is a gauge in the
+// owner's yard, so the app asks before it acts: rain on the chart never
 // puts a test on hold by itself, the owner's tap does (src/lib/rain.js). The
 // weather never changes a dose.
 
@@ -21,6 +22,10 @@ export const longDate = (date) => fmt(date, { weekday: 'long', day: 'numeric', m
 export function localDay(when, timeZone) {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(when));
 }
+
+// Past rain is measured over the 24 hours to 9am, as the Bureau records it, so
+// a reading dated Wednesday is mostly Tuesday's rain. Say the morning, not the day.
+export const rainUpTo = (date) => `${weekday(date)} morning`;
 
 // WMO weather code → the picture and the word.
 export function sky(code) {
@@ -53,14 +58,14 @@ export function heavyRainSince(days, testedDay, today) {
   return wet ?? null;
 }
 
-const mm = (n) => `${Math.round(n)} mm`;
+const mm = (n) => `${Math.max(1, Math.round(n))} mm`;
 
 // One line at the top of the card: the thing worth knowing today.
 export function weatherLine({ days, today, testedDay }) {
   const { next } = splitDays(days, today);
   const fell = heavyRainSince(days, testedDay, today);
   if (fell) {
-    return { kind: 'fell', title: `About ${mm(fell.rain)} of rain on ${weekday(fell.date)}`, body: testedDay ? 'That was after your last test, so the readings may have moved.' : 'Test before anyone swims.' };
+    return { kind: 'fell', title: `About ${mm(fell.rain)} of rain up to ${rainUpTo(fell.date)}`, body: testedDay ? 'That was after your last test, so the readings may have moved.' : 'Test before anyone swims.' };
   }
   const soon = next.find((d) => d.rain >= HEAVY_RAIN_MM);
   if (soon) {
@@ -77,11 +82,12 @@ export function weatherLine({ days, today, testedDay }) {
 // Plain sentence for one day: the tap detail, and what a screen reader hears.
 export function dayText(d, today) {
   const isPast = d.date < today;
-  const bits = [sky(d.code).word];
+  const bits = d.code === null || d.code === undefined ? [] : [sky(d.code).word];
   if (d.max !== null) bits.push(`${d.max}°`);
-  bits.push(d.rain === null ? 'rain not known' : d.rain < 0.5 ? 'no rain' : `${isPast ? 'about ' : ''}${mm(d.rain)} of rain`);
-  if (!isPast && d.chance !== null && d.chance >= 20) bits.push(`${d.chance}% chance of rain`);
-  if (d.uv !== null) bits.push(`UV ${d.uv}`);
-  if (d.gust !== null && d.gust >= 50) bits.push(`gusts to ${d.gust} km/h`);
+  const wet = d.rain >= 0.5;
+  if (d.rain === null) bits.push('rain not known');
+  else if (isPast) bits.push(wet ? `about ${mm(d.rain)} of rain in the 24 hours to 9am` : 'no rain in the 24 hours to 9am');
+  else if (d.date === today) bits.push(wet ? `${mm(d.rain)} of rain still to come` : 'no more rain forecast');
+  else bits.push(wet ? `${mm(d.rain)} of rain forecast` : 'no rain forecast');
   return bits.join(', ');
 }

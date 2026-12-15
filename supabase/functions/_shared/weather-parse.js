@@ -1,14 +1,16 @@
 // Pure helpers for the pool-weather edge function (tested with node --test).
-// Open-Meteo's answers are checked and trimmed here, so nothing odd from an
-// outside service reaches the cache or the app.
+// Answers from outside are checked and trimmed here, so nothing odd reaches the
+// cache or the app. Two free sources, both CC BY 4.0 and fine for a paid app:
+//
+//   SILO (Queensland Government)  past days, from Bureau of Meteorology station
+//                                 readings. Rain is the 24 hours to 9am.
+//   MET Norway                    today and the next 6 days (ECMWF forecast).
+//
+// Not the Bureau's own free feed or website: its terms rule out commercial use.
 
 export const PAST_DAYS = 7
 export const FORECAST_DAYS = 7 // today and the next 6
-
-const STATE_NAMES = {
-  ACT: "Australian Capital Territory", NSW: "New South Wales", NT: "Northern Territory", QLD: "Queensland",
-  SA: "South Australia", TAS: "Tasmania", VIC: "Victoria", WA: "Western Australia",
-}
+export const USER_AGENT = "YourPoolMate/1.0 https://yourpoolmate.com.au" // MET Norway requires one that says who we are
 
 export const cleanPostcode = (v) => (/^\d{4}$/.test(String(v ?? "").trim()) ? String(v).trim() : null)
 
@@ -27,23 +29,6 @@ export function stateOf(postcode) {
   return null
 }
 
-const inAustralia = (lat, lon) => lat >= -44.5 && lat <= -9 && lon >= 112 && lon <= 154.5
-
-/**
- * The search result to use. It must be in Australia. One that lists the
- * postcode wins; otherwise one in the postcode's own state. Never a guess from
- * another state: wrong weather is worse than none.
- */
-export function pickPlace(json, postcode) {
-  const state = stateOf(postcode)
-  const list = (Array.isArray(json?.results) ? json.results : [])
-    .map((r) => ({ lat: Number(r?.latitude), lon: Number(r?.longitude), country: r?.country_code, admin1: r?.admin1, postcodes: Array.isArray(r?.postcodes) ? r.postcodes.map(String) : [] }))
-    .filter((r) => r.country === "AU" && Number.isFinite(r.lat) && Number.isFinite(r.lon) && inAustralia(r.lat, r.lon))
-  const hit = list.find((r) => r.postcodes.includes(postcode)) ?? list.find((r) => state && r.admin1 === STATE_NAMES[state])
-  // Two decimals is about 1 km: plenty for weather, and never someone's address.
-  return hit ? { lat: Math.round(hit.lat * 100) / 100, lon: Math.round(hit.lon * 100) / 100 } : null
-}
-
 const num = (v, lo, hi, places = 0) => {
   if (v === null || v === undefined || v === "") return null
   const n = Number(v)
@@ -51,35 +36,136 @@ const num = (v, lo, hi, places = 0) => {
   return Math.round(n * 10 ** places) / 10 ** places
 }
 
-/** Daily rows, oldest first, or null when the answer isn't usable. */
-export function parseDaily(json) {
-  const d = json?.daily
-  if (!d || !Array.isArray(d.time) || d.time.length < 2) return null
-  const days = d.time.slice(0, 16).map((date, i) => ({
-    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
-    code: num(d.weather_code?.[i], 0, 99),
-    max: num(d.temperature_2m_max?.[i], -30, 60),
-    min: num(d.temperature_2m_min?.[i], -40, 50),
-    rain: num(d.precipitation_sum?.[i], 0, 2000, 1),
-    chance: num(d.precipitation_probability_max?.[i], 0, 100),
-    uv: num(d.uv_index_max?.[i], 0, 25),
-    gust: num(d.wind_gusts_10m_max?.[i], 0, 400),
-  })).filter((x) => x.date)
-  // Without rain and temperature there is nothing worth drawing.
-  return days.some((x) => x.rain !== null) && days.some((x) => x.max !== null) ? days : null
+const ZONES = {
+  VIC: "Australia/Melbourne", NSW: "Australia/Sydney", ACT: "Australia/Sydney", QLD: "Australia/Brisbane",
+  SA: "Australia/Adelaide", WA: "Australia/Perth", TAS: "Australia/Hobart", NT: "Australia/Darwin",
+}
+export const zoneOf = (postcode) => ZONES[stateOf(postcode)] ?? "Australia/Sydney"
+
+const HOUR = 3600_000
+
+// A clock for one time zone: the calendar day and the hour (0 to 23.x) of a moment.
+function clock(timeZone) {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  return (ms) => {
+    const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
+    return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) + Number(p.minute) / 60 }
+  }
+}
+export const dayIn = (ms, timeZone) => clock(timeZone)(ms).date
+export function addDays(date, n) {
+  return new Date(Date.parse(`${date}T12:00:00Z`) + n * 24 * HOUR).toISOString().slice(0, 10)
 }
 
-const DAILY = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max,wind_gusts_10m_max"
+// MET Norway's symbol → the WMO weather codes the app already draws.
+export function codeOf(symbol) {
+  const s = String(symbol ?? "")
+  if (!s) return null
+  if (s.includes("thunder")) return 95
+  if (s.includes("snow") || s.includes("sleet")) return 73
+  if (s.includes("showers")) return 80
+  if (s.includes("rain")) return s.startsWith("light") ? 51 : 63
+  if (s.startsWith("clearsky")) return 0
+  if (s.startsWith("fair")) return 1
+  if (s.startsWith("partlycloudy")) return 2
+  if (s.startsWith("cloudy")) return 3
+  if (s.startsWith("fog")) return 45
+  return null
+}
 
-export function forecastUrl({ lat, lon }, key) {
-  const q = new URLSearchParams({
-    latitude: String(lat), longitude: String(lon), daily: DAILY, timezone: "auto",
-    past_days: String(PAST_DAYS), forecast_days: String(FORECAST_DAYS), apikey: key,
+/**
+ * Today and the next 6 days from a Locationforecast answer, or null when it
+ * isn't usable. Hourly steps become 6-hourly after about 2 days; each step's
+ * rain is shared between the local days it covers. Today's rain is what is
+ * still to come. Once the afternoon has started the forecast no longer holds
+ * today's top temperature, so `before` (the row from an earlier answer) keeps it.
+ * @param {any} json @param {string} timeZone @param {number} now @param {any} [before]
+ */
+export function parseForecast(json, timeZone, now, before = null) {
+  const series = json?.properties?.timeseries
+  if (!Array.isArray(series) || series.length < 8) return null
+  const at = clock(timeZone)
+  const today = at(now).date
+  const rows = new Map(Array.from({ length: FORECAST_DAYS }, (_, i) => [addDays(today, i), { temps: [], rain: 0, hours: 0, codes: [] }]))
+  const steps = series.map((e) => ({ ms: Date.parse(e?.time), data: e?.data ?? {} })).filter((e) => Number.isFinite(e.ms)).sort((a, b) => a.ms - b.ms)
+  let covered = -Infinity // rain counted up to here, so an hour never counts twice
+  for (const { ms, data } of steps) {
+    const here = at(ms)
+    const temp = num(data.instant?.details?.air_temperature, -40, 60, 1)
+    if (temp !== null) rows.get(here.date)?.temps.push(temp)
+    const hours = data.next_1_hours ? 1 : data.next_6_hours ? 6 : 0
+    if (!hours) continue
+    const step = hours === 1 ? data.next_1_hours : data.next_6_hours
+    const mid = at(ms + hours * HOUR / 2)
+    const row = rows.get(mid.date)
+    if (hours === 6 && row) {
+      for (const v of [step.details?.air_temperature_max, step.details?.air_temperature_min]) {
+        const t = num(v, -40, 60, 1)
+        if (t !== null) row.temps.push(t)
+      }
+    }
+    const code = codeOf(step.summary?.symbol_code)
+    if (row && code !== null && mid.hour >= 7 && mid.hour <= 20) row.codes.push(code)
+    const rain = num(step.details?.precipitation_amount, 0, 1000, 2)
+    if (rain === null) continue
+    for (let h = 0; h < hours; h += 1) {
+      const t = ms + h * HOUR
+      if (t < covered || t + HOUR <= now) continue
+      const r = rows.get(at(t).date)
+      if (r) { r.rain += rain / hours; r.hours += 1 }
+      covered = t + HOUR
+    }
+  }
+  const late = at(now).hour >= 14
+  const same = before?.date === today ? before : null
+  const days = [...rows].map(([date, r]) => {
+    let max = r.temps.length ? Math.max(...r.temps) : null
+    let min = r.temps.length ? Math.min(...r.temps) : null
+    if (date === today && same) {
+      if (same.max !== null) max = Math.max(max ?? -99, same.max)
+      if (same.min !== null) min = Math.min(min ?? 99, same.min)
+    } else if (date === today && late) { max = null; min = null }
+    const rain = r.hours ? Math.round(r.rain * 10) / 10 : null
+    // The worst sky of the daytime, but a wet picture only on a day with rain to show for it.
+    const worst = r.codes.length ? Math.max(...r.codes) : null
+    const dry = r.codes.filter((c) => c <= 48)
+    const code = worst !== null && worst > 48 && (rain ?? 0) < 0.5 ? (dry.length ? Math.max(...dry) : 3)
+      : worst !== null && worst <= 48 ? [...r.codes].sort((a, b) => a - b)[r.codes.length >> 1] : worst
+    return { date, code, max: max === null ? null : Math.round(max), min: min === null ? null : Math.round(min), rain }
   })
-  return `https://customer-api.open-meteo.com/v1/forecast?${q}`
+  // A day the forecast doesn't reach is left out, never drawn as dry.
+  const good = days.filter((d) => d.date === today || (d.rain !== null && d.max !== null))
+  return good.length >= 3 ? good : null
 }
 
-export function placeUrl(postcode, key) {
-  const q = new URLSearchParams({ name: postcode, countryCode: "AU", count: "20", language: "en", format: "json", apikey: key })
-  return `https://customer-geocoding-api.open-meteo.com/v1/search?${q}`
+// 75 is SILO's long-term average for the date, used where no station reported.
+// The app shows readings, so those are dropped.
+const AVERAGE = 75
+
+/** Past days, oldest first: only days SILO has readings for. `seen` marks a reading, not a forecast. */
+export function parsePast(json, today) {
+  const from = addDays(today, -PAST_DAYS)
+  return (Array.isArray(json?.data) ? json.data : []).map((d) => {
+    const get = (name, lo, hi, places) => {
+      const v = (Array.isArray(d?.variables) ? d.variables : []).find((x) => x?.variable_code === name)
+      return !v || Number(v.source) === AVERAGE ? null : num(v.value, lo, hi, places)
+    }
+    return { date: String(d?.date ?? ""), code: null, max: get("max_temp", -30, 60), min: get("min_temp", -40, 50), rain: get("daily_rain", 0, 2000, 1), seen: true }
+  }).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date >= from && d.date < today && d.rain !== null)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+}
+
+export function forecastUrl({ lat, lon }) {
+  return `https://api.met.no/weatherapi/locationforecast/2.0/complete?${new URLSearchParams({ lat: lat.toFixed(2), lon: lon.toFixed(2) })}`
+}
+
+// SILO is a 0.05° grid (about 5 km) and asks for a contact email with each request.
+export function pastUrl({ lat, lon }, today, email) {
+  const grid = (n) => (Math.round(n * 20) / 20).toFixed(2)
+  const day = (n) => addDays(today, n).replaceAll("-", "")
+  const q = new URLSearchParams({
+    lat: grid(lat), lon: grid(lon), start: day(-PAST_DAYS), finish: day(-1),
+    format: "json", comment: "RXN", username: email, password: "apirequest",
+  })
+  return `https://www.longpaddock.qld.gov.au/cgi-bin/silo/DataDrillDataset.php?${q}`
 }

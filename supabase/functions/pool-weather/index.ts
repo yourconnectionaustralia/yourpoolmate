@@ -5,24 +5,31 @@
 // GET or POST, no body. The postcode comes from the member's own profile, never
 // from the request, so nobody can use this as a free weather service.
 //
-// Source: Open-Meteo (https://open-meteo.com), data under CC BY 4.0. The app
-// shows the credit and link its licence asks for. We are a paid product, so this
-// only ever calls the paid "customer-" servers with a key. With no key set it
-// answers NOT_CONFIGURED and the app leaves the card out.
+// Free sources, both CC BY 4.0 and fine for a paid app (no key, no bill):
+//   past days   SILO, Queensland Government: Bureau of Meteorology station
+//               readings, updated each night.
+//   forecast    MET Norway (api.met.no), worldwide.
+// The Bureau's own free feed can't be used here: its terms rule out commercial
+// use. The app shows the credits both licences ask for.
 //
-// What leaves our servers: a postcode (once, to find the area) and a point
-// rounded to about 1 km. Never a name, email, address or account id.
+// What leaves our servers: a map point for the postcode (about 1 km for MET
+// Norway, 5 km for SILO). Never a name, email, address, postcode or account id.
 //
 // Limits: one answer per postcode is shared by every member there for 3 hours,
-// and each member can trigger at most 10 fresh lookups an hour. If Open-Meteo is
-// down, the last answer is used for up to 24 hours.
+// and each member can trigger at most 10 fresh lookups an hour. If the forecast
+// is down, the last answer is used for up to 24 hours. MET Norway requires
+// caching, so with no cache table (migration 035 not run) weather stays off.
 //
-// Secrets: OPEN_METEO_API_KEY (API Standard plan). SUPABASE_* are automatic.
+// Secret: SILO_CONTACT_EMAIL, a business email SILO asks for with each request.
+// Without it the app shows the forecast and no past week. SUPABASE_* are automatic.
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
-import { cleanPostcode, forecastUrl, parseDaily, pickPlace, placeUrl } from "../_shared/weather-parse.js"
+import { pointFor } from "../_shared/postcode-points.js"
+import { addDays, cleanPostcode, dayIn, forecastUrl, parseForecast, parsePast, PAST_DAYS, pastUrl, USER_AGENT, zoneOf } from "../_shared/weather-parse.js"
+
+type Day = { date: string; code: number | null; max: number | null; min: number | null; rain: number | null; seen?: boolean }
 
 const FRESH_MS = 3 * 3600_000
 const STALE_OK_MS = 24 * 3600_000
@@ -34,10 +41,25 @@ const json = (body: unknown, status = 200) =>
 const fail = (error: string, code: string, status: number) => json({ error, code }, status)
 
 async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
-  // The URL holds the key, so log the host and status only.
+  const res = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  // The SILO URL holds our contact email, so log the host and status only.
   if (!res.ok) throw new Error(`${new URL(url).hostname} answered ${res.status}`)
   return res.json()
+}
+
+// A finished day's reading doesn't change much, so SILO is asked only when
+// yesterday is missing. If it doesn't answer, the readings we hold are used.
+async function pastDays(place: { lat: number; lon: number }, today: string, old: Day[]): Promise<Day[]> {
+  const held = old.filter((d) => d.seen && d.date < today && d.date >= addDays(today, -PAST_DAYS))
+  const email = (Deno.env.get("SILO_CONTACT_EMAIL") ?? "").trim()
+  if (!email || held.some((d) => d.date === addDays(today, -1))) return held
+  try {
+    const fresh: Day[] = parsePast(await getJson(pastUrl(place, today, email)), today)
+    return fresh.length ? fresh : held
+  } catch (e) {
+    console.error("pool-weather past days:", e instanceof Error ? e.message : "failed")
+    return held
+  }
 }
 
 async function handler(req: Request): Promise<Response> {
@@ -59,15 +81,18 @@ async function handler(req: Request): Promise<Response> {
     }
     const trialOpen = prof.data?.trial_ends_at && new Date(prof.data.trial_ends_at).getTime() > Date.now()
     if (!prof.data?.is_premium && !trialOpen) return fail("Your free trial has ended.", "NOT_ENTITLED", 403)
-    // Key before postcode: the app only asks for a postcode once weather is switched on.
-    const key = (Deno.env.get("OPEN_METEO_API_KEY") ?? "").trim()
-    if (!key) return fail("Weather isn't available yet.", "NOT_CONFIGURED", 503)
     const postcode = cleanPostcode(prof.data?.postcode)
+    // The cache comes first: the app only asks for a postcode once weather is switched on.
+    const cached = await admin.from("weather_cache").select("postcode, lat, lon, days, fetched_at").eq("postcode", postcode ?? "0000").maybeSingle()
+    if (cached.error) {
+      console.error("pool-weather cache read:", cached.error.message)
+      return fail("Weather isn't available yet.", "NOT_CONFIGURED", 503)
+    }
     if (!postcode) return fail("Add your postcode in Profile to see your weather.", "NO_POSTCODE", 400)
+    const hit = cached.data
 
-    const { data: hit } = await admin.from("weather_cache").select("postcode, lat, lon, days, fetched_at").eq("postcode", postcode).maybeSingle()
     const age = hit?.fetched_at ? Date.now() - new Date(hit.fetched_at).getTime() : Infinity
-    const answer = (days: unknown, fetched_at: string) => json({ postcode, days, fetched_at, source: "Open-Meteo" })
+    const answer = (days: unknown, fetched_at: string) => json({ postcode, days, fetched_at })
     if (hit?.days && age < FRESH_MS) return answer(hit.days, hit.fetched_at)
     const orLast = (code: string, status: number) =>
       hit?.days && age < STALE_OK_MS ? answer(hit.days, hit.fetched_at) : fail("The weather isn't available right now.", code, status)
@@ -77,13 +102,19 @@ async function handler(req: Request): Promise<Response> {
     if ((count ?? 0) >= LOOKUPS_PER_HOUR) return orLast("RATE_LIMITED", 429)
     await admin.from("weather_calls").insert({ user_id: user.id })
 
+    const place = pointFor(postcode)
+    if (!place) return fail("We couldn't find that postcode.", "PLACE_NOT_FOUND", 404)
     try {
-      const place = hit?.lat != null && hit?.lon != null
-        ? { lat: Number(hit.lat), lon: Number(hit.lon) }
-        : pickPlace(await getJson(placeUrl(postcode, key)), postcode)
-      if (!place) return fail("We couldn't find that postcode.", "PLACE_NOT_FOUND", 404)
-      const days = parseDaily(await getJson(forecastUrl(place, key)))
-      if (!days) throw new Error("no usable days in the answer")
+      const timeZone = zoneOf(postcode)
+      const now = Date.now()
+      const today = dayIn(now, timeZone)
+      const old: Day[] = Array.isArray(hit?.days) ? hit.days : []
+      const [next, past] = await Promise.all([
+        getJson(forecastUrl(place)).then((j) => parseForecast(j, timeZone, now, old.find((d) => d.date === today && !d.seen))),
+        pastDays(place, today, old),
+      ])
+      if (!next) throw new Error("no usable days in the forecast")
+      const days = [...past, ...next]
       const fetched_at = new Date().toISOString()
       const { error } = await admin.from("weather_cache").upsert({ postcode, lat: place.lat, lon: place.lon, days, fetched_at })
       if (error) console.error("pool-weather cache:", error.message)

@@ -52,9 +52,9 @@ export function IaquaLinkConnect() {
       <form className="card-section iaq-card" onSubmit={submit}>
         <Heading />
         <p className="plan-small">
-          Sign in with the email and password you use for the iAquaLink app. We use them once to connect,
-          then keep a secure login so you stay connected. We never store your password, and we never change
-          your chlorinator's settings.
+          Sign in with the email and password you use for the iAquaLink app. We send them to
+          Zodiac once to connect, then keep an encrypted login so you stay connected. We never store your
+          password, and we never change your chlorinator's settings.
         </p>
         <div className="input-group">
           <label className="input-label" htmlFor="iaq-email">iAquaLink email</label>
@@ -75,7 +75,8 @@ export function IaquaLinkConnect() {
         </div>
         <p className="plan-small">
           Your Pool Mate isn't made by or affiliated with Zodiac. This connection is in beta and may stop
-          working if Zodiac changes iAquaLink. You can disconnect at any time.
+          working if Zodiac changes iAquaLink. You can disconnect at any time.{' '}
+          <a href="https://yourpoolmate.com.au/privacy" target="_blank" rel="noopener noreferrer">How we handle your data</a>
         </p>
       </form>
     );

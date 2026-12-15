@@ -58,7 +58,7 @@ Bottom bar: **Today, History, Test, Ask Mate, More.** It is 84px tall, plus the 
 
 **Heavy rain.** One tap puts the old call and plan on hold, greys the old score, shows four steps and asks for a test. It never softens a "don't swim". A new test clears it.
 
-**Local weather.** Last 7 days, today and the next 6 for the saved postcode, as two rows of columns: day, sky, top temperature, rain bar. Both rows share one rain scale, and days with a test are marked. One line on top says what it means for the pool. When heavy rain fell after the last test, the rain question names the day. It only asks: weather never changes a dose or the swim call by itself, because rain can miss a street. Monthly average temperature and UV are no longer shown; they still set the chlorine aim.
+**Local weather.** Last 7 days, today and the next 6 for the saved postcode, as two rows of columns: day, sky, top temperature, rain bar. Both rows share one rain scale, and days with a test are marked. One line on top says what it means for the pool. When heavy rain fell after the last test, the rain question names the day. It only asks: weather never changes a dose or the swim call by itself, because rain can miss a street. Past rain is a station reading for the 24 hours to 9am, so it is worded "up to Wednesday morning". Monthly average temperature and UV are no longer shown; they still set the chlorine aim.
 
 **Around the pool.** Gate and fence line monthly, basket and level weekly. Each tick is dated in the record. It is a reminder to look, never a statement that a barrier complies. In Victoria it also reminds the owner before the 4-year certificate. Elsewhere it sends them to their council, because rules differ by state and by when the pool was built.
 
@@ -92,5 +92,5 @@ Bottom bar: **Today, History, Test, Ask Mate, More.** It is 84px tall, plus the 
 
 1. **High alkalinity with low pH.** The app can show a large acid total even when pH is already low. The homepage avoids it; the app needs a decision from whoever signs off the dosing.
 2. Dose figures, and the weather limits (20 mm is heavy rain, 35° is hot), are waiting on a pool professional's sign-off.
-3. Local weather needs a paid Open-Meteo key and one database update before it shows.
+3. Local weather needs one database update (035) before it shows, and the `SILO_CONTACT_EMAIL` secret for the past week.
 4. No real members' words or results on the homepage yet. Add them when they exist.
