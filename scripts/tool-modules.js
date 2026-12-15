@@ -7,4 +7,10 @@ export const TOOL_MODULES = [
   'poolVolume.js',
   'toolAnalytics.js',
   'dosingSafety.js',
+  // The homepage dose check runs the app's own plan, so it needs the plan's modules too.
+  'doseCheck.js',
+  'plan.js',
+  'healthScore.js',
+  'poolLook.js',
+  'poolState.js',
 ];

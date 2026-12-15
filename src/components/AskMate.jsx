@@ -66,6 +66,7 @@ export default function AskMate({ userId, getContext, onOpenPlan }) {
   }, [loadSessions]);
 
   useEffect(() => {
+    if (!messages.length && !busy) return; // a new page opens at its top
     endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' });
   }, [messages, busy]);
 

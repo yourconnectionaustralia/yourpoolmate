@@ -78,7 +78,7 @@
       <h2 id="collect-h">What we collect</h2>
       <ul>
         <li><strong>Account details:</strong> your email address and sign-in details, managed by our authentication provider (Supabase).</li>
-        <li><strong>Member details you choose to add:</strong> your name, street address, suburb and postcode, if you enter them on your Profile. We use your postcode to understand where members are, to set typical conditions for your state in the app and, in future, to show pool shops near you.</li>
+        <li><strong>Member details you choose to add:</strong> your name, street address, suburb and postcode, if you enter them on your Profile. We use your postcode to understand where members are, to set typical conditions for your state and show your local weather in the app and, in future, to show pool shops near you.</li>
         <li><strong>Pool and water data:</strong> pool characteristics you enter (volume, equipment, sanitiser type, pump and chlorinator settings), water test readings you type, scan or say aloud, how the pool looked, the water level and whether the cover was on, the doses you mark as added, notes of jobs you did, and photos of water test results you choose to keep.</li>
         <li><strong>Edit trail:</strong> if you change a saved water test, we keep the readings as first saved and the time of the change, so your record shows what was originally entered.</li>
         <li><strong>Chemicals and spending you record:</strong> products you add to My Shed, any prices you choose to type in, and your shopping list.</li>
@@ -125,6 +125,7 @@
       <ul>
         <li><strong>Supabase:</strong> our database, sign-in, file storage and the back-end functions that run our features.</li>
         <li><strong>Cloudflare:</strong> hosts the website and app, and runs the bot check.</li>
+        <li><strong>Open-Meteo:</strong> supplies the weather for your postcode. We send it the postcode and a map point rounded to about 1 km, never your name, email, address or account.</li>
         <li><strong>Stripe:</strong> payments.</li>
         <li><strong>Anthropic:</strong> reads the photos you scan and answers Ask Mate (see above).</li>
         <li><strong>Resend:</strong> sends our emails.</li>

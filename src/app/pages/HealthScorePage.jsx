@@ -4,11 +4,13 @@ import { emptyTestHeadline } from '../../lib/emptyTestHeadline.js';
 import { goodWaterLine, waterLooksGood } from '../../lib/goodWaterLine.js';
 import { scoreChange } from '../../lib/scoreChange.js';
 import { testPrompt } from '../../lib/testPrompt.js';
-import { retestPrompt } from '../../lib/doseLog.js';
-import { turnoverHours } from '../../lib/plan.js';
-import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, ThisMonth, ToBuy } from '../../components/HomeCards.jsx';
+import { STATE_TIME_ZONE, turnoverHours } from '../../lib/plan.js';
+import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, PumpHours, ToBuy } from '../../components/HomeCards.jsx';
 import { fmtReading, formatRelative, melbourneGreeting } from '../helpers.js';
 import { Icon } from '../icons.jsx';
+import { RainCard, YardChecks } from '../../components/YardCards.jsx';
+import { WeatherCard } from '../weather/WeatherCard.jsx';
+import { heavyRainSince, localDay } from '../../lib/weather.js';
 import { HealthScoreRing } from '../visuals.jsx';
 import { CollapseButton, useCollapsed } from '../collapse.jsx';
 
@@ -95,15 +97,25 @@ function Readings({ rows, combined, when }) {
 export function HealthScorePage({
   testData, poolProfile, events = [], onLogFirst, onLogTest, user, reminderOffer = null, careDue = [], onOpenCare, onOpenFixer,
   plan, next, doneCount = 0, done = {}, skipped = {}, passed = {}, shopCount = 0, onAdded, onOpen, ctx, tests = [], low = [], pins = [], badges = {},
-  afterTest = null, toBuy = [],
+  afterTest = null, toBuy = [], retest = null, rain = null, onRain, onClearRain, onYardDone,
+  weather = null, postcode = '',
 }) {
   const greeting = useHomeGreeting(user);
   const lastTest = testData?.createdAt;
   const poolLabel = poolProfile
     ? `${poolProfile.name} · ${(poolProfile.volumeL ?? (poolProfile.volumeKl || 0) * 1000).toLocaleString('en-AU')} L`
     : null;
-  const thisMonth = ctx && (
-    <ThisMonth climate={ctx.climate} pumpHours={ctx.pumpHours} volumeL={ctx.volumeL} turnover={turnoverHours(ctx.volumeL)} />
+  const pumpCard = ctx && (
+    <PumpHours climate={ctx.climate} pumpHours={ctx.pumpHours} volumeL={ctx.volumeL} turnover={turnoverHours(ctx.volumeL)} />
+  );
+
+  const timeZone = STATE_TIME_ZONE[ctx?.climate.state] ?? 'Australia/Melbourne';
+  const weatherCard = (
+    <WeatherCard days={weather} postcode={postcode} timeZone={timeZone} tests={tests} onOpenProfile={() => onOpen('profile')} />
+  );
+
+  const yard = (
+    <YardChecks events={events} state={ctx?.climate.stateKnown ? ctx.climate.state : null} certDate={poolProfile?.fenceCertDate} onDone={onYardDone} onOpenSetup={() => onOpen('setup')} />
   );
 
   // No test at all, or a saved test with no readings in it (a stored 0 that is
@@ -128,9 +140,11 @@ export function HealthScorePage({
         </div>
         <ToBuy items={toBuy} onOpen={onOpen} />
         <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
+        {weatherCard}
+        {yard}
         {/* Green or cloudy before the first test? The fixer works without one. */}
         <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
-        {thisMonth}
+        {pumpCard}
       </div>
     );
   }
@@ -143,7 +157,7 @@ export function HealthScorePage({
   // unless the good-water line under the score already says it.
   const prompt = testPrompt(lastTest);
   // A dose or shock with no test since is a more useful thing to say than "last tested".
-  const retest = retestPrompt(events, lastTest);
+  // Rain outranks it (src/lib/rain.js), and then the swim card asks for the test itself.
   // Did the last round of dosing pay off? Compared with the test before.
   const change = scoreChange(tests);
 
@@ -156,7 +170,7 @@ export function HealthScorePage({
         {poolLabel && <p className="home-pool">Tested {formatRelative(lastTest)} · {poolLabel}</p>}
       </div>
 
-      {retest && (
+      {retest && !rain && (
         <div className="callout callout-info test-prompt" role="status">
           <span className="callout-icon" style={{ color: 'var(--blue)', display: 'inline-flex' }}>{Icon.info}</span>
           <div className="callout-body">
@@ -168,7 +182,7 @@ export function HealthScorePage({
         </div>
       )}
 
-      {!retest && prompt?.kind === 'stale' && (
+      {!retest && !rain && prompt?.kind === 'stale' && (
         <div className="callout callout-info test-prompt" role="status">
           <span className="callout-icon" style={{ color: 'var(--blue)', display: 'inline-flex' }}>{Icon.info}</span>
           <div className="callout-body">
@@ -197,10 +211,9 @@ export function HealthScorePage({
 
       {/* The swim call card. The verdict leads, the score ring sits beside it
           in the same status colour, and the next dose is one tap below, all in
-          the first screen on a phone. Local conditions are typical-month
-          averages, labelled as such on the "This month" card — this app does
-          not store or invent weather. */}
-      <section className={`card swim-hero swim-hero-${tone}`} data-tour="hero" aria-labelledby="swim-title">
+          the first screen on a phone. Real weather has its own card below
+          (src/app/weather); monthly averages are not shown. */}
+      <section className={`card swim-hero swim-hero-${tone}`} data-held={rain ? '' : undefined} data-tour="hero" aria-labelledby="swim-title">
         <div className="swim-hero-top">
           <HealthScoreRing score={score} size={104} />
           <div className="swim-hero-text">
@@ -209,14 +222,14 @@ export function HealthScorePage({
             <p className="swim-detail">{plan.swim.detail}</p>
           </div>
         </div>
-        {change && (
+        {change && !rain && (
           <p className={`score-change score-change-${change.tone}`}>
             {change.tone !== 'same' && <span aria-hidden="true">{change.tone === 'up' ? '▲' : '▼'} </span>}
             {change.text}
           </p>
         )}
         {showQuietLine && <p className="score-quiet">{goodWaterLine(lastTest)}</p>}
-        {!showQuietLine && !retest && prompt?.kind === 'upcoming' && <p className="score-next-test">{prompt.text}</p>}
+        {!showQuietLine && !retest && !rain && prompt?.kind === 'upcoming' && <p className="score-next-test">{prompt.text}</p>}
         <SwimCall
           plan={plan}
           next={next}
@@ -232,6 +245,15 @@ export function HealthScorePage({
           showHeader={false}
         />
       </section>
+
+      <RainCard
+        rain={rain}
+        onRain={onRain}
+        onClear={onClearRain}
+        fell={heavyRainSince(weather, localDay(lastTest, timeZone), localDay(Date.now(), timeZone))}
+      />
+
+      {weatherCard}
 
       {/* The swim card already sends them to the list when the plan is only waiting on a shop run. */}
       {(next || shopCount === 0) && <ToBuy items={toBuy} onOpen={onOpen} />}
@@ -256,10 +278,12 @@ export function HealthScorePage({
 
       <Readings rows={plan.rows} combined={plan.combined} when={formatRelative(lastTest)} />
 
+      {yard}
+
       <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
 
       <ThirtyDays tests={tests} events={events} onOpen={onOpen} />
-      {thisMonth}
+      {pumpCard}
 
       <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
 

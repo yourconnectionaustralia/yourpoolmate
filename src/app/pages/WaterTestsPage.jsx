@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { isSaltPool } from '../../lib/healthScore.js';
 import { readingProblem } from '../../lib/plan.js';
 import PoolLookQuestion from '../../components/PoolLookQuestion.jsx';
@@ -29,7 +29,7 @@ export function writeDoseIds(testKey, ids) {
   } catch { /* non-fatal */ }
 }
 
-export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [], onOpenSetup }) {
+export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [], onOpenSetup, rain = null }) {
   const [showForm, setShowForm] = useState(false);
   const EMPTY_FORM = {
     freeChlor: '', totalChlor: '', pH: '', alkalinity: '', cyanuricAcid: '', calciumHardness: '',
@@ -44,6 +44,16 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
   // iAquaLink beta: the chlorinator reading this test was filled from, if any.
   const [deviceReading, setDeviceReading] = useState(null);
   const [filledNote, setFilledNote] = useState('');
+  // "Use in my test" scrolls down to the readings so the owner sees what was filled.
+  const formRef = useRef(null);
+  const [scrollToForm, setScrollToForm] = useState(0);
+  useEffect(() => {
+    if (!scrollToForm || !formRef.current) return;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    formRef.current.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    // Move focus to the form heading (not a box, so no keyboard pops up).
+    formRef.current.querySelector('.test-form-title')?.focus({ preventScroll: true });
+  }, [scrollToForm]);
 
   // Open the entry form when a nav "Log test" action requests it, then clear the trigger.
   useEffect(() => {
@@ -65,6 +75,7 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
       ? `${filled.join(' and ')} filled in from your chlorinator. Check against your test kit if you have one.`
       : 'Your boxes already had values, so nothing was changed.');
     setShowForm(true);
+    setScrollToForm((n) => n + 1);
   };
   const probeWarning = deviceReading ? phMismatch(form.pH, deviceReading.ph) : null;
 
@@ -156,12 +167,17 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
       <h1 className="page-title">Water Tests</h1>
       <p className="page-subtitle">Log a test. Every one is saved to your pool's record.</p>
 
-      {/* iAquaLink beta: shows only when the owner has connected a chlorinator. */}
-      <ChlorinatorReadingCard onUse={applyChlorinatorReading} onOpenSetup={onOpenSetup} />
+      {rain && (
+        <div className="callout callout-info test-prompt" role="status">
+          <div className="callout-body">
+            <strong>Testing after the rain.</strong> Run the pump for a few hours first so the rainwater mixes in, then take your sample from elbow depth, away from the return jets. Chlorine and pH matter most.
+          </div>
+        </div>
+      )}
 
-      {/* The test strip reader is the default way in (the Test button opens it
-          straight away). A pool shop printout and speaking the readings sit
-          under it, then typing them in. */}
+      {/* The test strip reader is the first way in (the Test button opens this
+          page). A pool shop printout and speaking the readings sit under it,
+          then typing them in. */}
       <button className="log-hero" onClick={onScanStrip}>
         <span className="log-hero-icon" aria-hidden="true">{Icon.camera}</span>
         <span>
@@ -187,11 +203,16 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
         </button>
       )}
 
+      {/* iAquaLink beta: shows only when the owner has connected a chlorinator.
+          It sits under the ways in, so the strip reader stays the first choice;
+          "Use in my test" opens the typed form below with pH (and salt) filled. */}
+      <ChlorinatorReadingCard onUse={applyChlorinatorReading} onOpenSetup={onOpenSetup} />
+
       {/* Log form */}
       {showForm && (
-        <div className="card-section" style={{ marginBottom: 16 }}>
+        <div className="card-section test-form-card" ref={formRef} style={{ marginBottom: 16 }}>
           <div className="test-form-head">
-            <h2 className="test-form-title">Your main readings</h2>
+            <h2 className="test-form-title" tabIndex={-1}>Your main readings</h2>
             <p className={`test-form-count${mainDone === mainFields.length ? ' is-done' : ''}`} aria-live="polite">
               {mainDone === mainFields.length ? '✓ ' : ''}{mainDone} of {mainFields.length} in
             </p>

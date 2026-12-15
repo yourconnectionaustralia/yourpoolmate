@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import FeedbackOverlay from './FeedbackOverlay.jsx';
 import AuthScreen from './components/AuthScreen.jsx';
 import AfterTestCard from './components/AfterTestCard.jsx';
@@ -20,6 +20,8 @@ import { cleanNav } from './lib/navSlots.js';
 import { chatContext } from './lib/chatContext.js';
 import { doseEventFor, retestPrompt } from './lib/doseLog.js';
 import { buildPlan, optionAmount, planContext } from './lib/plan.js';
+import { useWeather } from './app/weather/useWeather.js';
+import { planAfterRain, rainEventFor, rainSince } from './lib/rain.js';
 import { drawForDose, hasPrice, lowStock, planShortfall, productKeyForDose, shedWithStock } from './lib/shed.js';
 import { nextOpenStep as nextStep, passedFor, readPassed, setPassed, writePassed } from './lib/passedSteps.js';
 import { cleanPins } from './components/HomeCards.jsx';
@@ -52,6 +54,9 @@ export default function App() {
   const { user, session, loading, trialExpired, hasPoolProfile, setHasPoolProfile, recoveryMode, signOut } = useAuth();
 
   const [activeView, setActiveView] = useState('health');
+  // Every screen opens at its top, whichever button led there. Before paint and
+  // 'instant', so the old scroll position is never seen sliding away.
+  useLayoutEffect(() => { window.scrollTo?.({ top: 0, behavior: 'instant' }); }, [activeView]);
   const [testData, setTestData] = useState(null);       // latest test
   const [testHistory, setTestHistory] = useState([]);   // all tests
   const [poolProfile, setPoolProfile] = useState(DEFAULT_POOL);
@@ -150,6 +155,7 @@ export default function App() {
   // button (James, 6 Dec 2026: page first, not straight into the camera).
   const goLogTest = () => {
     setActiveView('tests');
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
   };
 
   // Opens the existing feedback panel. A new token each tap so closing
@@ -306,10 +312,16 @@ export default function App() {
   // Salt/mineral target band from the owner's chlorinator (null = app default).
   const saltRange = saltRangeForEquipment(equipment);
 
+  // Real weather for their postcode; null until it arrives (or if it can't).
+  const postcode = /^\d{4}$/.test(String(memberDetails?.postcode ?? '').trim()) ? String(memberDetails.postcode).trim() : '';
+  const weather = useWeather(postcode, dataReady);
+
   // ── The plan for the latest test ──────────────────────────
   // Climate comes from the member's postcode (state) and the month.
   const ctx = planContext({ pool: poolProfile, equipment, saltRange, postcode: memberDetails?.postcode });
-  const dosePlan = testData ? buildPlan(testData, ctx) : null;
+  // Heavy rain since that test puts its swim call and doses on hold (src/lib/rain.js).
+  const rain = testData ? rainSince(events, testData.createdAt) : null;
+  const dosePlan = testData ? planAfterRain(buildPlan(testData, ctx), rain) : null;
   const doseEvents = events.filter((e) => e.type === 'dose');
   const stock = shedWithStock(shed.items, doseEvents);
   const testKey = testData ? (testData.id || testData.createdAt) : null;
@@ -483,12 +495,50 @@ export default function App() {
     // Merge, don't replace — the form payload doesn't carry created_at.
     setEquipment(e => e.map(x => x.id === item.id ? { ...x, ...item } : x));
   };
+  // Removing something shows "Undo" for a few seconds and only then reaches the
+  // database, so a slipped thumb never costs a record. Leaving the app, or
+  // removing something else, saves the removal straight away.
+  const undoTimer = useRef(null);
+  const pendingRemoval = useRef(null);
+  const [undoNote, setUndoNote] = useState(null); // { message }
+  const commitRemoval = useCallback(() => {
+    clearTimeout(undoTimer.current);
+    const job = pendingRemoval.current;
+    pendingRemoval.current = null;
+    setUndoNote(null);
+    if (!job) return;
+    job.commit().catch((err) => {
+      console.error('Removal did not save:', err);
+      job.restore(); // it didn't stick, so put it back
+      setSaveProblem({ message: `${job.name} couldn't be removed. Check your connection and try again.`, retry: null });
+    });
+  }, []);
+  const undoRemoval = () => {
+    clearTimeout(undoTimer.current);
+    pendingRemoval.current?.restore();
+    pendingRemoval.current = null;
+    setUndoNote(null);
+  };
+  const removeWithUndo = (job) => {
+    commitRemoval();
+    pendingRemoval.current = job;
+    setUndoNote({ message: `${job.name} removed` });
+    undoTimer.current = setTimeout(commitRemoval, 7000);
+  };
+  useEffect(() => {
+    const flush = () => { if (document.visibilityState === 'hidden') commitRemoval(); };
+    document.addEventListener('visibilitychange', flush);
+    return () => document.removeEventListener('visibilitychange', flush);
+  }, [commitRemoval]);
+
   const handleDeleteEquipment = (id) => {
-    const prev = equipment;
+    const item = equipment.find((x) => x.id === id);
+    if (!item) return;
     setEquipment(e => e.filter(x => x.id !== id));
-    db.deleteEquipment(id).catch(err => {
-      console.error('Failed to delete equipment:', err);
-      setEquipment(prev); // delete didn't stick — put the item back
+    removeWithUndo({
+      name: item.type || 'Equipment',
+      commit: () => db.deleteEquipment(id),
+      restore: () => setEquipment(e => (e.some((x) => x.id === id) ? e : [...e, item])),
     });
   };
 
@@ -676,7 +726,8 @@ export default function App() {
   const openView = (view) => {
     setActiveView(view);
     setMobileDrawerOpen(false);
-    window.scrollTo?.({ top: 0 });
+    // Tapping the screen you are already on takes you back to its top too.
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
   };
   // "Done" on an equipment care job: save it as an event, so it is in the history and the record.
   const handleCareDone = async (task) => {
@@ -696,8 +747,23 @@ export default function App() {
     setEvents(e => [...e, saved]);
   };
   const handleDeleteEvent = (id) => {
+    const item = events.find((x) => x.id === id);
+    if (!item) return;
     setEvents(e => e.filter(x => x.id !== id));
-    db.deleteEvent(id).catch(err => console.error('Failed to delete event:', err));
+    removeWithUndo({
+      name: 'Entry',
+      commit: () => db.deleteEvent(id),
+      restore: () => setEvents(e => (e.some((x) => x.id === id) ? e : [...e, item])),
+    });
+  };
+  // "Yes, it poured" on Home, and its undo.
+  const handleRain = async () => {
+    const saved = await db.addEvent(user.id, poolProfile?.id, rainEventFor());
+    setEvents(e => [...e, saved]);
+  };
+  const handleClearRain = async (event) => {
+    await db.deleteEvent(event.id);
+    setEvents(e => e.filter(x => x.id !== event.id));
   };
 
   // Pool salt, from the reading on the latest test. Needs the shopping list (migration 021).
@@ -748,7 +814,7 @@ export default function App() {
     <div className="app-shell">
       {/* Top nav */}
       <nav className="topnav">
-        <button className="topnav-home" onClick={() => setActiveView('health')}>
+        <button className="topnav-home" onClick={() => openView('health')}>
           <LogoMark />
           <span className="topnav-wordmark">Your Pool Mate</span>
         </button>
@@ -769,7 +835,7 @@ export default function App() {
       <div className="app-body">
         <Sidebar
           activeView={activeView}
-          onNav={setActiveView}
+          onNav={openView}
           pendingActions={pendingActions}
           shopCount={shopCount}
           onHelp={() => setShowHelp(true)}
@@ -806,6 +872,13 @@ export default function App() {
               careDue={careDueNow(equipment, poolProfile, events)}
               onOpenCare={() => setActiveView('equipment')}
               onOpenFixer={() => setActiveView('fixer')}
+              retest={retestPrompt(events, testData?.createdAt)}
+              rain={rain}
+              onRain={handleRain}
+              onClearRain={handleClearRain}
+              onYardDone={handleCareDone}
+              weather={weather}
+              postcode={postcode}
               reminderOffer={<ReminderOffer prefs={reminderPrefs} testCount={testHistory.length} lastTestAt={testData?.createdAt} onSave={handleSaveReminders} />}
             />
           )}
@@ -823,6 +896,7 @@ export default function App() {
               stepsLeft={pendingActions}
               onOpenPlan={() => openView('plan')}
               rows={dosePlan?.rows ?? []}
+              rain={rain}
               onOpenSetup={() => openView('setup')}
             />
           )}
@@ -1063,7 +1137,7 @@ export default function App() {
       {/* Mobile bottom nav */}
       <MobileNav
         activeView={activeView}
-        onNav={(view) => { setActiveView(view); setMobileDrawerOpen(false); }}
+        onNav={openView}
         pendingActions={pendingActions}
         onMore={() => setMobileDrawerOpen(v => !v)}
         onLogTest={goLogTest}
@@ -1074,7 +1148,7 @@ export default function App() {
       {mobileDrawerOpen && (
         <MobileMoreDrawer
           activeView={activeView}
-          onNav={setActiveView}
+          onNav={openView}
           onClose={() => setMobileDrawerOpen(false)}
           onHelp={() => setShowHelp(true)}
           onFeedback={openFeedback}
@@ -1124,6 +1198,13 @@ export default function App() {
             onDismiss={() => endTour()}
           />
         </ScreenBoundary>
+      )}
+
+      {undoNote && (
+        <div className="undo-note" role="status">
+          <span>{undoNote.message}</span>
+          <button className="btn" onClick={undoRemoval}>Undo</button>
+        </div>
       )}
 
       {/* Save problem — a record that didn't reach the database */}

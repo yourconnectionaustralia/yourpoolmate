@@ -7,6 +7,7 @@
 // Ticks come from the history itself (a dose event carries its test and
 // step), so they follow the owner to every device.
 
+import { RAIN_PROMPT } from '../lib/rain.js';
 import { useState } from 'react';
 import {
   POISONS_LINE,
@@ -339,6 +340,15 @@ export default function PlanPage({
       <p className="page-subtitle">
         From your test {whenText(test.createdAt)}{ctx.volumeL ? ` · ${ctx.volumeL.toLocaleString('en-AU')} L` : ''}
       </p>
+
+      {plan.rain && (
+        <div className="callout callout-action" role="status">
+          <div className="callout-body">
+            <strong>{RAIN_PROMPT.title}.</strong> {RAIN_PROMPT.body}
+            <div style={{ marginTop: 10 }}><button className="btn btn-primary" onClick={onLogTest}>Test the water</button></div>
+          </div>
+        </div>
+      )}
 
       {plan.steps.length > 0 ? (
         <section className="card-section plan-progress" aria-label="Progress">

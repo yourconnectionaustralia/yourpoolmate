@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { rectangularVolumeLitres } from '../../lib/poolVolume.js';
+import { volumeIssue } from '../../lib/volumeCheck.js';
+import VolumeHint from '../../components/VolumeHint.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // VOLUME GATE — blocks saving a test until a pool volume is known.
@@ -11,12 +13,12 @@ export function VolumeGateModal({ onCancel, onConfirm, suggestedL = null }) {
   const estimate = rectangularVolumeLitres(dims.length, dims.width, dims.depth);
 
   const value = parseInt(litres, 10);
-  const valid = Number.isFinite(value) && value > 0;
+  const valid = Number.isFinite(value) && value > 0 && !volumeIssue(litres)?.block;
 
   return (
     <div className="modal-backdrop" onClick={onCancel}>
       <div className="modal-panel" onClick={e => e.stopPropagation()}>
-        <div className="modal-title">One quick thing — your pool volume</div>
+        <div className="modal-title">One quick thing: your pool volume</div>
         <div className="modal-body" style={{ marginBottom: 16 }}>
           Your dose recommendations are calculated from your pool's volume. Enter it once
           and we'll remember it for every future test.
@@ -32,7 +34,9 @@ export function VolumeGateModal({ onCancel, onConfirm, suggestedL = null }) {
             placeholder="e.g. 50000"
             value={litres}
             onChange={e => setLitres(e.target.value)}
+            aria-describedby="vg-hint"
           />
+          <VolumeHint id="vg-hint" value={litres} onFix={setLitres} />
         </div>
 
         {suggestedL && (

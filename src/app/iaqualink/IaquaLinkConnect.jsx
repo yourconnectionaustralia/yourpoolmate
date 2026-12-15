@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { syncedAgo } from '../../lib/chlorinatorReading.js';
 import { WaveMark } from '../visuals.jsx';
+import { PasswordInput } from '../PasswordInput.jsx';
 import { useIaquaLink } from './useIaquaLink.js';
 
 function Heading() {
@@ -62,8 +63,8 @@ export function IaquaLinkConnect() {
         </div>
         <div className="input-group">
           <label className="input-label" htmlFor="iaq-pass">iAquaLink password</label>
-          <input id="iaq-pass" className="input" type="password" autoComplete="current-password" required
-                 value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="iaq-pass" autoComplete="current-password" required
+                         value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {errorLine}
         <div className="iaq-actions">

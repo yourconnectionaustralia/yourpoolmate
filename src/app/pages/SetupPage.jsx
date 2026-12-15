@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { isSaltPool } from '../../lib/healthScore.js';
 import { rectangularVolumeLitres } from '../../lib/poolVolume.js';
+import { volumeIssue } from '../../lib/volumeCheck.js';
+import VolumeHint from '../../components/VolumeHint.jsx';
 import { CURRENT_YEAR, FILTER_TYPES, POOL_SHAPES, POOL_SURFACES, POOL_TYPES, SANITISER_TYPES } from '../data/poolOptions.js';
 import { Icon } from '../icons.jsx';
 import { IaquaLinkConnect } from '../iaqualink/IaquaLinkConnect.jsx';
@@ -41,6 +43,11 @@ export function SetupPage({ poolProfile, onSave }) {
   const volumeEstimate = rectangularVolumeLitres(dims.length, dims.width, dims.depth);
 
   const handleSave = () => {
+    // A volume that cannot be a pool would scale every dose: send them back to it.
+    if (volumeIssue(form.volumeL)?.block) {
+      document.getElementById('setup-volume')?.focus();
+      return;
+    }
     // Volume is held as a raw string while editing (so the field can sit
     // empty instead of snapping back to a sticky 0) — coerce on save only.
     onSave({ ...form, volumeL: parseFloat(form.volumeL) || 0 });
@@ -72,8 +79,10 @@ export function SetupPage({ poolProfile, onSave }) {
 
         {/* Volume — primary input, full width */}
         <div className="input-group">
-          <label className="input-label">Volume (litres)</label>
+          <label className="input-label" htmlFor="setup-volume">Volume (litres)</label>
           <input
+            id="setup-volume"
+            aria-describedby="setup-volume-hint"
             className="input"
             type="number"
             inputMode="numeric"
@@ -81,6 +90,7 @@ export function SetupPage({ poolProfile, onSave }) {
             value={form.volumeL === 0 ? '' : form.volumeL}
             onChange={e => set('volumeL', e.target.value)}
           />
+          <VolumeHint id="setup-volume-hint" value={form.volumeL} onFix={v => set('volumeL', v)} />
           <div style={{ fontSize: 17, color: 'var(--gray-light)', marginTop: 4 }}>
             {parseFloat(form.volumeL) > 0
               ? `≈ ${(parseFloat(form.volumeL) / 1000).toLocaleString('en-AU', { maximumFractionDigits: 1 })} kL`
@@ -212,8 +222,8 @@ export function SetupPage({ poolProfile, onSave }) {
             onChange={e => set('fenceCertDate', e.target.value)}
           />
           <div style={{ fontSize: 17, color: 'var(--gray-light)', marginTop: 4 }}>
-            The date on your fencing compliance certificate — part of your pool's
-            record, handy at sale or inspection time.
+            The date on your fencing compliance certificate. It goes in your pool's
+            record, and in Victoria we remind you before the next one is due.
           </div>
         </div>
 

@@ -16,7 +16,7 @@
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--gray-line);
-  border-radius: 999px;
+  border-radius: 10px;
   background: #fff;
   color: var(--gray-mid);
   font-family: var(--font-ui);

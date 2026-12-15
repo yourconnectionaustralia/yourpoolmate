@@ -10,8 +10,9 @@
 
 export const TOOL_VOLUME = 'pool_volume_calculator';
 export const TOOL_CHLORINE = 'chlorine_dose_calculator';
+export const TOOL_HOME = 'home_dose_check';
 
-const TOOL_NAMES = new Set([TOOL_VOLUME, TOOL_CHLORINE]);
+const TOOL_NAMES = new Set([TOOL_VOLUME, TOOL_CHLORINE, TOOL_HOME]);
 
 export function toolUsedParams(toolName, loc = {}) {
   if (!TOOL_NAMES.has(toolName)) return null;

@@ -9,11 +9,13 @@ const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 test('Test opens the Test page, with the strip reader as the first choice', () => {
   const app = appSource();
-  assert.match(app, /const goLogTest = \(\) => \{\s*setActiveView\('tests'\);\s*\};/);
+  assert.match(app, /const goLogTest = \(\) => \{\s*setActiveView\('tests'\);\s*window\.scrollTo[^\n]*\s*\};/);
   // On the Test screen the strip reader is the big first button.
   const tests = read('../app/pages/WaterTestsPage.jsx');
   assert.ok(tests.indexOf('Read my test strip') < tests.indexOf('Scan test results'));
   assert.match(tests, /className="log-hero" onClick=\{onScanStrip\}/);
+  // A connected chlorinator card never pushes the strip reader off the top.
+  assert.ok(tests.indexOf('Read my test strip') < tests.indexOf('<ChlorinatorReadingCard'));
   // Targets go under the label, never as placeholder text in the box.
   assert.doesNotMatch(tests, /placeholder=/);
 });
@@ -26,7 +28,8 @@ test('the bottom bar Test button is an icon, not a plus sign', () => {
 
 test('loading and thinking use the moving wave logo, not dots', () => {
   for (const f of ['../components/AskMate.jsx', '../components/WaterTestScanner.jsx', '../components/VoiceTestEntry.jsx',
-    '../FeedbackOverlay.jsx', '../components/LoadingScreen.jsx', '../app/pages/WaterTestsPage.jsx']) {
+    '../FeedbackOverlay.jsx', '../components/LoadingScreen.jsx', '../app/pages/WaterTestsPage.jsx',
+    '../app/iaqualink/IaquaLinkConnect.jsx', '../app/iaqualink/ChlorinatorReadingCard.jsx']) {
     const src = read(f);
     assert.doesNotMatch(src, /dot-loader/, f);
     assert.match(src, /WaveMark|WaveLoader/, f);
@@ -63,7 +66,7 @@ test('Home sections can be minimised with a − at the top right; the swim call 
   const home = read('../app/pages/HealthScorePage.jsx');
   const cards = read('../components/HomeCards.jsx');
   for (const id of ['readings', 'need-a-hand']) assert.match(home, new RegExp(`useCollapsed\\('${id}'\\)`));
-  for (const id of ['this-month', 'thirty-days']) assert.match(cards, new RegExp(`useCollapsed\\('${id}'\\)`));
+  for (const id of ['pump-hours', 'thirty-days']) assert.match(cards, new RegExp(`useCollapsed\\('${id}'\\)`));
   const hero = home.slice(home.indexOf('className={`card swim-hero'), home.indexOf('<SwimCall'));
   assert.doesNotMatch(hero, /CollapseButton/);
   const collapse = read('../app/collapse.jsx');
@@ -77,4 +80,22 @@ test('app text colours match the emails (ink, mid, depth, ocean)', () => {
     assert.match(css, new RegExp(`${token}:\\s+${hex}`), token);
   }
   assert.doesNotMatch(css, /#5A6B72|#0B1E26/i);
+});
+
+test('iAquaLink sign-in has an eye button to show the password', () => {
+  const connect = read('../app/iaqualink/IaquaLinkConnect.jsx');
+  assert.match(connect, /<PasswordInput id="iaq-pass"/);
+  assert.doesNotMatch(connect, /type="password"/);
+  const field = read('../app/PasswordInput.jsx');
+  assert.match(field, /type=\{shown \? 'text' : 'password'\}/);
+  assert.match(field, /aria-label=\{shown \? 'Hide password' : 'Show password'\}/);
+  assert.match(read('../index.css'), /\.password-eye \{[\s\S]*?width: 44px; height: 44px;/);
+});
+
+test('"Use in my test" scrolls to the test readings', () => {
+  const tests = read('../app/pages/WaterTestsPage.jsx');
+  const apply = tests.slice(tests.indexOf('const applyChlorinatorReading'), tests.indexOf('const probeWarning'));
+  assert.match(apply, /setShowForm\(true\);\s*setScrollToForm\(\(n\) => n \+ 1\);/);
+  assert.match(tests, /formRef\.current\.scrollIntoView\(\{ behavior: calm \? 'auto' : 'smooth', block: 'start' \}\)/);
+  assert.match(tests, /className="card-section test-form-card" ref=\{formRef\}/);
 });
