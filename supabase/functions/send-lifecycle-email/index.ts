@@ -3,7 +3,8 @@
 //
 // Scheduled + manual entry point for L1–L7 lifecycle mail.
 // Deploy WITHOUT JWT verification. Callers authenticate with
-// LIFECYCLE_CRON_SECRET (GitHub Actions sweep, or a manual test POST).
+// LIFECYCLE_CRON_SECRET (a manual POST), or the database timer's own token
+// (migration 036, kept in Vault), which can start the two sweeps and nothing else.
 // The Supabase anon key must not be enough to send mail.
 //
 //   POST { "action": "sweep" }
@@ -61,6 +62,19 @@ function authorized(req: Request): boolean {
   const header = req.headers.get("authorization") ?? ""
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : ""
   return secretsMatch(token, expected)
+}
+
+// The database timer's token. The prefix keeps member JWTs from costing a lookup.
+const TIMER_TOKEN = /^ypmsweep_[0-9a-f]{64}$/
+
+async function isDatabaseTimer(token: string): Promise<boolean> {
+  const db = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  )
+  const { data, error } = await db.rpc("lifecycle_sweep_token_ok", { p_token: token })
+  if (error) console.error("sweep token check failed:", error.message)
+  return !error && data === true
 }
 
 async function handleMemberSweep(req: Request, jwt: string): Promise<Response> {
@@ -125,7 +139,10 @@ serve(withCors(async (req: Request) => {
   }
   const header = req.headers.get("authorization") ?? ""
   const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : ""
-  if (!authorized(req)) {
+  const fromTimer = TIMER_TOKEN.test(bearer)
+  if (fromTimer) {
+    if (!(await isDatabaseTimer(bearer))) return json({ error: "Unauthorized" }, 401)
+  } else if (!authorized(req)) {
     // Not the cron secret: the only other caller allowed is a signed-in member
     // asking for their own mail, handled below.
     if (!bearer) return json({ error: "Unauthorized" }, 401)
@@ -141,6 +158,10 @@ serve(withCors(async (req: Request) => {
     } catch {
       return json({ error: "Bad JSON" }, 400)
     }
+  }
+
+  if (fromTimer && body.action !== "sweep" && body.action !== "recurring_sweep") {
+    return json({ error: "Unauthorized" }, 401)
   }
 
   const db = createClient(

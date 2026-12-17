@@ -12,3 +12,10 @@ __pycache__/
 
 # Vite temp config artifacts
 vite.config.js.timestamp-*.mjs
+
+# Internal notes stay on the Mac: this repo is public
+/CLAUDE.md
+/.claude/
+/docs/
+/email/
+/_skill-updates/
