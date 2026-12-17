@@ -88,10 +88,15 @@ test('sitemap and robots ship with the marketing folder', () => {
   ]) {
     assert.match(sitemap, new RegExp(`<loc>${loc.replace(/[/.]/g, '\\$&')}</loc>`));
   }
-  // Privacy and terms are noindex, so they stay out of the sitemap.
-  assert.equal(/\/privacy|\/terms/.test(sitemap), false);
+  // Privacy and terms are indexable, so they are listed in the sitemap.
+  assert.match(sitemap, /<loc>https:\/\/yourpoolmate\.com\.au\/privacy\.html<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/yourpoolmate\.com\.au\/terms\.html<\/loc>/);
   assert.match(robots, /User-agent: \*/);
   assert.match(robots, /Allow: \//);
+  // AI training crawlers stay blocked.
+  for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended', 'CCBot']) {
+    assert.match(robots, new RegExp(`User-agent: ${bot}\\nDisallow: /`));
+  }
   assert.match(robots, /Sitemap: https:\/\/yourpoolmate\.com\.au\/sitemap\.xml/);
   assert.match(buildScript, /copyTree\(source, dest\)/);
 });
