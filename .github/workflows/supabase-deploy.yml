@@ -10,7 +10,7 @@
 #   EMAIL_ALLOWLIST       — optional comma-separated extra recipients. Blank keeps
 #                           the code default (yourconnectionaustralia@gmail.com only).
 #                           Set the value to * only when live sends are approved.
-#   LIFECYCLE_CRON_SECRET — shared bearer for the sweep workflow and manual test sends
+#   LIFECYCLE_CRON_SECRET — signs unsubscribe links and covers manual sends (the timer is migration 036)
 name: Deploy Supabase
 
 on:
@@ -55,7 +55,7 @@ jobs:
           supabase functions deploy stripe-checkout --project-ref "$PROJECT_REF" --use-api --yes
           # stripe-webhook is called by Stripe (no Supabase JWT) → verify by signature instead.
           supabase functions deploy stripe-webhook --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
-          # send-lifecycle-email is called by the sweep workflow (no user JWT).
+          # send-lifecycle-email is called by the database timer (no user JWT).
           # delete-account is called by signed-in app users → keep JWT verification.
           supabase functions deploy delete-account --project-ref "$PROJECT_REF" --use-api --yes
           # pool-weather is called by signed-in app users → keep JWT verification.
