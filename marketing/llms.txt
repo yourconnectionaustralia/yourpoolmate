@@ -22,6 +22,7 @@ Ranges used across the site and app: free chlorine 1.0–3.0 ppm (about 3 ppm in
 ## The app
 
 - [Your Pool Mate home](https://yourpoolmate.com.au/): features, pricing and FAQ
+- How it differs from a web search or a general chatbot: it keeps each owner's litres, surface, sanitiser, cover and latest water test, and works out dose amounts from them with fixed calculations, not AI. Its chat, Ask Mate, is AI, is given the same pool details and plan, and can still make mistakes
 - [Start the free trial](https://app.yourpoolmate.com.au/): installable web app for iPhone, Android and computers
 
 ## Optional
