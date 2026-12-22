@@ -206,6 +206,11 @@
       },
       {
         "@type": "Question",
+        "name": "How is this different from Google or an AI chatbot?",
+        "acceptedAnswer": { "@type": "Answer", "text": "A search or a general chatbot only knows what you type in. Your Pool Mate keeps your litres, surface, chlorine or salt, cover and latest test, and works from those every time. The amounts on your plan are set sums, not written by AI. Ask Mate, the chat, is AI. It is given your pool's details and your plan before it answers, but AI can still get things wrong, so go by your plan and the product label." }
+      },
+      {
+        "@type": "Question",
         "name": "Can I ask it questions about my pool?",
         "acceptedAnswer": { "@type": "Answer", "text": "Yes. Ask Mate is a chat built into the app. Ask anything from why the water is cloudy to how long to wait after chlorine, and it answers in plain English using your pool's litres, sanitiser and latest readings. Each account gets 5 chats a month with up to 10 questions in each." }
       },
@@ -356,6 +361,16 @@
     .yard { width: 100%; height: auto; aspect-ratio: 400 / 260; border-radius: clamp(24px, 3vw, 40px); }
     .mate-top { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .mate-top .ring { width: 74px; } .mate-top .cap { margin: 0; }
 
+    /* A phone in a pocket, beside what the app knows about the pool */
+    .pocket-row { align-items: center; }
+    .pocket { position: relative; width: min(100%, 460px); margin: 0 auto; aspect-ratio: 400 / 610; }
+    /* The phone stops behind the pocket, so none of it shows underneath */
+    .pocket-row .pocket .phone { position: absolute; left: 18.5%; top: 2.5%; width: 63%; height: 66%; margin: 0; aspect-ratio: auto; border-bottom: 0; border-radius: 34px 34px 0 0; transform: rotate(-4deg); box-shadow: none; } .pocket .phone img { height: auto; }
+    .pocket > svg { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
+    .knows { list-style: none; margin-top: 26px; } .knows li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; align-items: center; padding: 10px 0; color: var(--mid); line-height: 1.35; }
+    .knows .i { width: 52px; height: 52px; padding: 13px; border-radius: 17px; background: var(--ocean); color: var(--white); } .knows b { display: block; font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--depth); }
+    .sure { margin-top: 20px; font-size: 20px; line-height: 1.4; max-width: 38ch; } .sure b { font-weight: 800; color: var(--depth); }
+
     /* Three steps: the number stands behind the phone */
     .steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); margin-top: clamp(40px, 6vw, 90px); }
     .steps li { position: relative; isolation: isolate; }
@@ -503,6 +518,31 @@
   </div>
 </section>
 
+<!-- Made for one pool. Dose amounts come from set sums in plan.js, never from AI,
+     so this may say so. Ask Mate is AI: never promise it can't be wrong. -->
+<section class="sand" id="your-pool" aria-labelledby="your-pool-title">
+  <div class="wrap two pocket-row">
+    <div>
+      <p class="cap">Made for your pool</p>
+      <h2 id="your-pool-title">A pool pro <span class="nb"><span class="hl">in your pocket</span></span></h2>
+      <p class="lead">Search online and you get an answer for any pool. Here you get the one for yours: what to add, how much, and in what order.</p>
+      <ul class="knows">
+        <li><svg class="i" aria-hidden="true"><use href="#i-level"/></svg><span><b>Your litres</b>So the amount fits your pool</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-droplet"/></svg><span><b>Your latest test</b>What's in your water, not what's typical</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-waves"/></svg><span><b>Your kind of pool</b>Surface, salt or chlorine, cover or not</span></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-shed"/></svg><span><b>Your shed</b>So you use what you've got before you buy more</span></li>
+      </ul>
+      <p class="sure"><b>AI doesn't guess your amounts.</b> They're set sums, worked out from your litres and the readings you've checked.</p>
+      <div class="go"><a class="btn btn-ocean js-start" data-cta="your-pool" href="https://app.yourpoolmate.com.au">Start free for 30 days</a></div>
+      <p class="fine">It's a guide, not a tradie at your gate. For leaks, wiring or a health worry, call a professional.</p>
+    </div>
+    <div class="pocket">
+      <div class="phone"><img src="/img/app-plan.webp" width="780" height="1688" loading="lazy" alt="A phone in a pocket. On its screen: two jobs today, from your test 1 hour ago, 50,000 litres. Add 2.6 kg bicarb soda." /></div>
+      <svg viewBox="0 0 400 300" aria-hidden="true"><path d="M0 14Q0 0 14 0H386Q400 0 400 14V196Q400 222 376 232L222 293Q200 301 178 293L24 232Q0 222 0 196Z" fill="#0B7799"/><g fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="13 9" stroke-linecap="round"><path d="M16 46H384"/><path d="M16 62V192Q16 210 32 217L184 277Q200 283 216 277L368 217Q384 210 384 192V62"/></g><g transform="translate(152 100) scale(6)"><circle cx="8" cy="8" r="5.6" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M2.45 9Q5.2 7.7 8 9T13.55 9A5.6 5.6 0 0 1 2.45 9Z" fill="#fff"/></g></svg>
+    </div>
+  </div>
+</section>
+
 <section id="how" aria-labelledby="how-title">
   <div class="wrap">
     <div class="drawn">
@@ -599,9 +639,9 @@
     <div>
       <div class="mate-top"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="35" fill="none" stroke="#FFD166" stroke-width="26"/><circle cx="50" cy="50" r="35" fill="none" stroke="#0B7799" stroke-width="26" stroke-dasharray="27.49 27.49"/></svg><p class="cap">Ask Mate</p></div>
       <h2 id="mate-title">Ask a mate <span class="hl">when you're stuck</span></h2>
-      <p class="lead">Type a question and get a plain-English answer that already knows your litres, your sanitiser and your latest readings.</p>
+      <p class="lead">Most chatbots start out knowing nothing about your pool. Mate starts with your litres, your sanitiser, your latest readings and today's plan.</p>
       <ul class="ticks"><li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>5 chats a month, up to 10 questions in each, in every plan</li><li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Saved, so you can look back at what you were told</li></ul>
-      <p class="fine">Ask Mate is an AI assistant and gives general guidance. For anything structural, electrical or a health worry, talk to a professional.</p>
+      <p class="fine">Ask Mate is AI, so it can get things wrong. Go by the amounts on your plan and the product label. For anything structural, electrical or a health worry, talk to a professional.</p>
     </div>
     <div class="chat" role="img" aria-label="Example chat. Owner: the water has gone cloudy since the weekend, what should I do? Mate: your last test had free chlorine at 0.8 ppm, which is low for 50,000 litres and the most likely cause. Do step 1 of your plan, run the pump for 8 hours and brush the walls. Re-test tomorrow."><div aria-hidden="true">
       <p class="me">The water's gone cloudy since the weekend. What should I do?</p>
@@ -709,6 +749,10 @@
       <details>
         <summary>Will it replace my pool shop?</summary>
         <div class="a"><p>It works alongside your pool shop. Many owners still get a full test done there, scan the printout and Your Pool Mate works out exactly what to add for your litres, uses what you already have in the shed first, and keeps the result on your record.</p></div>
+      </details>
+      <details>
+        <summary>How is this different from Google or an AI chatbot?</summary>
+        <div class="a"><p>A search or a general chatbot only knows what you type in. Your Pool Mate keeps your litres, surface, chlorine or salt, cover and latest test, and works from those every time. The amounts on your plan are set sums, not written by AI.</p><p>Ask Mate, the chat, is AI. It is given your pool's details and your plan before it answers, but AI can still get things wrong, so go by your plan and the product label.</p></div>
       </details>
       <details>
         <summary>Can I ask it questions about my pool?</summary>
