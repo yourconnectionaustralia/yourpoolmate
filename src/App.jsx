@@ -17,6 +17,9 @@ import { prefsFromRow, wantsTestForm, withoutTestParam } from './lib/reminderPre
 import { calculateScore, isSaltPool, saltRangeForEquipment } from './lib/healthScore.js';
 import { analyticsScreen, trackPageView, trackEvent } from './lib/analytics.js';
 import { cleanNav } from './lib/navSlots.js';
+import { barFor, cleanSpot, countVisit, showsName } from './lib/mateRing.js';
+import { fixerQuestion, homeQuestion, planQuestion } from './lib/askPrompts.js';
+import { MateRing, MateSettings } from './app/MateRing.jsx';
 import { chatContext } from './lib/chatContext.js';
 import { doseEventFor, retestPrompt } from './lib/doseLog.js';
 import { buildPlan, optionAmount, planContext } from './lib/plan.js';
@@ -93,7 +96,8 @@ export default function App() {
   const [importOpen, setImportOpen] = useState(false); // the pool shop CSV import screen
   const [openTestForm, setOpenTestForm] = useState(false); // one-shot: open the log form on the Tests page
   const [openEquipmentForm, setOpenEquipmentForm] = useState(false); // one-shot: open the add-equipment form
-  const [tourActive, setTourActive] = useState(false); // post-onboarding walkthrough
+  const [tourActive, setTourActive] = useState(false); // "Show me around", only when asked for
+  const [startHidden, setStartHidden] = useState(false); // the getting started list on Today
   // My Shed and the shopping list (migration 021). `available` is false until
   // the database has the tables; those screens then say so and nothing breaks.
   const [shed, setShed] = useState({ available: false, items: [] });
@@ -111,6 +115,12 @@ export default function App() {
     try { return cleanNav(JSON.parse(localStorage.getItem('ypm.nav.v1') || 'null')); } catch { return cleanNav(); }
   });
   const [navEditorOpen, setNavEditorOpen] = useState(false);
+  // The Ask Mate ring: its spot follows the account, tucked away is per device.
+  const [mateSpot, setMateSpot] = useState(() => { try { return cleanSpot(localStorage.getItem('ypm.mate.spot')); } catch { return 'br'; } });
+  const [mateSmall, setMateSmall] = useState(() => { try { return localStorage.getItem('ypm.mate.small') === '1'; } catch { return false; } });
+  const [mateNamed] = useState(() => { try { return showsName(countVisit(localStorage, sessionStorage)); } catch { return true; } });
+  const [fixerTopic, setFixerTopic] = useState('');
+  const [askDraft, setAskDraft] = useState(''); // a question handed to Ask Mate by another screen
 
   // The shell never changes the URL, so Analytics only sees a new screen
   // when activeView (or an auth/trial gate) changes. Same measurement id
@@ -135,18 +145,16 @@ export default function App() {
     setMobileDrawerOpen(false);
   }, []);
 
-  // Seen once per account, never again — the walkthrough is a first-run thing.
-  // Keyed by account, not just browser, so a second person signing up on the
-  // same phone or laptop still gets their welcome.
-  const tourSeenKey = `ypm_tour_seen_${user?.id ?? 'guest'}`;
-  const endTour = useCallback(({ addEquipment = false } = {}) => {
+  const showAround = () => {
+    setShowHelp(false);
+    handleTourNavigate('health');
+    setTourActive(true);
+  };
+  const endTour = useCallback(() => {
     setTourActive(false);
-    try { localStorage.setItem(tourSeenKey, '1'); } catch { /* private mode */ }
-    if (addEquipment) {
-      setActiveView('equipment');
-      setOpenEquipmentForm(true);
-    }
-  }, [tourSeenKey]);
+    handleTourNavigate('health');
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
+  }, [handleTourNavigate]);
 
   // Logging a test opens the test strip reader by default (Dec 2026), over the
   // Water Tests screen, so closing it leaves the printout scan, voice entry
@@ -184,6 +192,8 @@ export default function App() {
       setShop(shopRes);
       if (profile?.app_prefs && Array.isArray(profile.app_prefs.pins)) setPins(cleanPins(profile.app_prefs.pins));
       if (profile?.app_prefs && Array.isArray(profile.app_prefs.nav)) setNavSlots(cleanNav(profile.app_prefs.nav));
+      if (profile?.app_prefs?.mate) setMateSpot(cleanSpot(profile.app_prefs.mate));
+      setStartHidden(profile?.app_prefs?.start === 'hidden');
       if (profile) {
         setIsPremium(!!profile.is_premium);
         setPlan(profile.plan ?? null);
@@ -231,7 +241,7 @@ export default function App() {
   // making a login. The answers wait in this browser and, for email sign-ups,
   // on the account too (so a confirm link opened elsewhere still finds them). On the first
   // sign-in with no pool profile, save them as the profile and go straight
-  // to the walkthrough, so the in-app setup sheet never shows. If the save
+  // to Today, so the in-app setup sheet never shows. If the save
   // fails, the setup sheet below is the fallback.
   const [poolImport, setPoolImport] = useState('idle'); // 'idle' | 'saving' | 'failed'
   useEffect(() => {
@@ -239,18 +249,16 @@ export default function App() {
     const answers = findPendingPool(user);
     if (!answers) return;
     setPoolImport('saving');
-    db.savePoolProfile(user.id, poolProfileFromAnswers(answers))
+    // hasPoolProfile is also false when the lookup failed (see AuthContext), so
+    // check first: never write over a pool that is already saved.
+    db.loadPoolProfile(user.id)
+      .then((saved) => (saved ? null : db.savePoolProfile(user.id, poolProfileFromAnswers(answers))))
       .then(() => {
         clearPendingPool();
         setHasPoolProfile(true);
         setPoolImport('idle');
         loadAll(user.id);
-        let seen = false;
-        try { seen = localStorage.getItem(tourSeenKey) === '1'; } catch { /* private mode */ }
-        if (!seen) {
-          setActiveView('health');
-          setTourActive(true);
-        }
+        setActiveView('health');
       })
       .catch((err) => {
         console.error('Saving the sign-up pool details failed:', err);
@@ -711,6 +719,15 @@ export default function App() {
       setShed((sh) => ({ ...sh, items: prev }));
     });
   };
+  // Saving replaces the whole object, so every choice goes with it each time.
+  const savePrefs = (change) => {
+    const prefs = { pins, nav: navSlots, mate: mateSpot, ...(startHidden ? { start: 'hidden' } : {}), ...change };
+    db.saveAppPrefs(user.id, prefs).catch(() => { /* kept on this device */ });
+  };
+  const hideStartList = () => {
+    setStartHidden(true);
+    savePrefs({ start: 'hidden' });
+  };
   // Bottom bar and Home shortcuts, chosen together in Profile → Layout.
   const handleSaveLayout = (nextNav, nextPins) => {
     const clean = cleanNav(nextNav);
@@ -721,9 +738,30 @@ export default function App() {
       localStorage.setItem('ypm.nav.v1', JSON.stringify(clean));
       localStorage.setItem('ypm.pins.v1', JSON.stringify(cleanP));
     } catch { /* private mode */ }
-    db.saveAppPrefs(user.id, { pins: cleanP, nav: clean }).catch(() => { /* kept on this device */ });
+    savePrefs({ pins: cleanP, nav: clean });
+  };
+  const handleMateSpot = (spot) => {
+    setMateSpot(spot);
+    setMateSmall(false);
+    try { localStorage.setItem('ypm.mate.spot', spot); localStorage.removeItem('ypm.mate.small'); } catch { /* private mode */ }
+    savePrefs({ mate: spot });
+  };
+  const handleMateSmall = (small) => {
+    setMateSmall(small);
+    try { localStorage.setItem('ypm.mate.small', small ? '1' : '0'); } catch { /* private mode */ }
+  };
+  const goMateSettings = () => {
+    openView('profile');
+    window.setTimeout(() => { const el = document.getElementById('mate-settings'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }, 60);
+  };
+  // Ask Mate opened from another screen: the question is typed in, not sent.
+  const openAsk = (question) => {
+    openView('chat');
+    setAskDraft(question || '');
   };
   const openView = (view) => {
+    setAskDraft('');
+    setFixerTopic('');
     setActiveView(view);
     setMobileDrawerOpen(false);
     // Tapping the screen you are already on takes you back to its top too.
@@ -787,6 +825,7 @@ export default function App() {
   ) : null;
 
   const membershipCopy = offerCopy(pricing);
+  const navBar = barFor(navSlots, mateSpot);
 
   // ── Auth / trial gates ──────────────────────────────────────
   if (loading) return <LoadingScreen />;
@@ -813,7 +852,7 @@ export default function App() {
   return (
     <div className="app-shell">
       {/* Top nav */}
-      <nav className="topnav">
+      <nav className="topnav" aria-label="Your Pool Mate">
         <button className="topnav-home" onClick={() => openView('health')}>
           <LogoMark />
           <span className="topnav-wordmark">Your Pool Mate</span>
@@ -853,6 +892,10 @@ export default function App() {
               onLogTest={goLogTest}
               events={events}
               user={user}
+              equipment={equipment}
+              startHidden={startHidden}
+              onHideStart={hideStartList}
+              onShowAround={showAround}
               plan={dosePlan}
               next={next}
               doneCount={doneCount}
@@ -860,7 +903,6 @@ export default function App() {
               skipped={skipped}
               passed={passed}
               shopCount={Object.keys(skipped).length}
-              onAdded={recordDose}
               onOpen={openView}
               ctx={ctx}
               tests={testHistory.map((t) => ({ ...t, healthScore: scoreFor(t, poolProfile?.sanitiser, saltRange, poolProfile?.surface, poolProfile?.hasCover) }))}
@@ -991,11 +1033,12 @@ export default function App() {
             />
           )}
           {activeView === 'fixer' && (
-            <ProblemFixer onTestWater={goLogTest} onNote={handleAddFixerNote} />
+            <ProblemFixer onTestWater={goLogTest} onNote={handleAddFixerNote} onTopic={setFixerTopic} />
           )}
           {activeView === 'chat' && (
             <AskMate
               userId={user.id}
+              initialDraft={askDraft}
               getContext={() => chatContext({ poolProfile, testData, plan: dosePlan })}
               onOpenPlan={() => openView('plan')}
             />
@@ -1070,6 +1113,7 @@ export default function App() {
                 </div>
                 <button className="btn btn-ghost" onClick={() => setNavEditorOpen(true)}>Change layout</button>
               </div>
+              <MateSettings spot={mateSpot} onChange={handleMateSpot} />
               <div style={{ marginTop: 16 }}>
                 <MemberProfileForm
                   initial={memberDetails}
@@ -1095,12 +1139,7 @@ export default function App() {
       {showHelp && (
         <HelpSheet
           onClose={() => setShowHelp(false)}
-          onReplayTour={() => {
-            setShowHelp(false);
-            setMobileDrawerOpen(false);
-            setActiveView('health');
-            setTourActive(true);
-          }}
+          onReplayTour={showAround}
         />
       )}
 
@@ -1141,8 +1180,23 @@ export default function App() {
         pendingActions={pendingActions}
         onMore={() => setMobileDrawerOpen(v => !v)}
         onLogTest={goLogTest}
-        nav={navSlots}
+        nav={navBar}
       />
+
+      {activeView !== 'chat' && !mobileDrawerOpen && (
+        <MateRing
+          key={activeView}
+          spot={mateSpot}
+          named={mateNamed}
+          small={mateSmall}
+          question={activeView === 'plan' ? planQuestion(next)
+            : fixerTopic ? fixerQuestion(fixerTopic)
+              : homeQuestion({ tone: dosePlan?.swim.tone ?? 'unknown', rain, next })}
+          onSmall={handleMateSmall}
+          onAsk={openAsk}
+          onMove={goMateSettings}
+        />
+      )}
 
       {/* Mobile More drawer */}
       {mobileDrawerOpen && (
@@ -1155,13 +1209,13 @@ export default function App() {
           feedbackNoteCount={feedbackNoteCount}
           shopCount={shopCount}
           pendingActions={pendingActions}
-          nav={navSlots}
+          nav={navBar}
           onSignOut={signOut}
         />
       )}
       {navEditorOpen && (
         <ScreenBoundary popup onClose={() => setNavEditorOpen(false)}>
-          <NavEditor nav={navSlots} pins={pins} onSave={handleSaveLayout} onClose={() => setNavEditorOpen(false)} />
+          <NavEditor nav={navBar} pins={pins} ringSpot={mateSpot} onSave={handleSaveLayout} onClose={() => setNavEditorOpen(false)} />
         </ScreenBoundary>
       )}
 
@@ -1175,27 +1229,20 @@ export default function App() {
           <GuestOnboarding
             onComplete={() => {
               loadAll(user.id);
-              // Straight into the walkthrough — unless they've already had it.
-              let seen = false;
-              try { seen = localStorage.getItem(tourSeenKey) === '1'; } catch { /* private mode */ }
-              if (!seen) {
-                setActiveView('health');
-                setTourActive(true);
-              }
+              setActiveView('health');
             }}
             onDismiss={() => setOnboardingDismissed(true)}
           />
         </ScreenBoundary>
       )}
 
-      {/* Post-onboarding walkthrough — anchored popups over the real nav.
-          Finishes on Equipment and hands off into the add-equipment form. */}
+      {/* "Show me around": popups over the real nav, from Today's list or Help. */}
       {tourActive && (
         <ScreenBoundary popup onClose={() => setTourActive(false)}>
           <AppTour
             onNavigate={handleTourNavigate}
-            onFinish={() => endTour({ addEquipment: true })}
-            onDismiss={() => endTour()}
+            onFinish={endTour}
+            onDismiss={endTour}
           />
         </ScreenBoundary>
       )}

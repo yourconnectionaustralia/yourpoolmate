@@ -1,7 +1,7 @@
 /* ════════════════════════════════════════════════════════════════
    Your Pool Mate — Global Styles
    Tokens + Component System v2.0 · "Crystal Clear" (Concept 3) · June 2026
-   One water gradient. White surfaces. One font (Albert Sans). Big numbers.
+   One water gradient. White surfaces. One font (Inter Tight). Big numbers.
    Drop this file into src/index.css — replaces all existing styles.
    ════════════════════════════════════════════════════════════════ */
 
@@ -78,10 +78,10 @@
   --shadow-sm: 0 1px 3px rgba(8,94,120,0.08);
   --shadow-lg: 0 24px 60px rgba(8,94,120,0.18);
 
-  /* Typography — one family, Albert Sans (Concept 3) */
-  --font-ui:      'Albert Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-heading: 'Albert Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-read:    'Albert Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Typography — one family, Inter Tight (James, Dec 2026) */
+  --font-ui:      'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-read:    'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Type scale */
   --text-display: clamp(42px, 6.5vw, 72px);
@@ -1716,10 +1716,6 @@ img, svg { display: block; max-width: 100%; }
 .fixer-steps p { margin: 4px 0 0; color: var(--gray-mid); }
 .fixer-step-title { font-weight: 600; font-size: 18px; color: var(--black); }
 .fixer-shop p, .fixer-note p { font-size: 17px; line-height: 1.5; margin: 0 0 10px; }
-.fixer-link { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin-bottom: 16px; padding: 14px 16px; min-height: 56px; background: var(--white); border: var(--border); border-radius: var(--radius-lg); cursor: pointer; font: inherit; }
-.fixer-link:hover { border-color: var(--blue); }
-.fixer-link-title { font-size: 18px; font-weight: 600; color: var(--blue); }
-.fixer-link-sub { font-size: 17px; line-height: 1.4; color: var(--gray-mid); }
 
 /* Long button labels wrap on very narrow phones instead of pushing the page wide */
 .btn:not(.btn-nav) { max-width: 100%; white-space: normal; text-align: center; }
@@ -1898,10 +1894,7 @@ img, svg { display: block; max-width: 100%; }
   background: var(--white); border: var(--border); border-radius: var(--radius-lg); text-align: left; font: inherit; cursor: pointer;
 }
 .shortcut-title { font-weight: 700; color: var(--cc-depth); font-size: 17px; display: inline-flex; gap: 6px; align-items: center; }
-.shortcut-hint { font-size: 15px; color: var(--cc-mid); }
 .shortcut-badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--cc-ocean); color: var(--white); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
-.mobile-drawer-group + .mobile-drawer-group { margin-top: 4px; }
-.mobile-drawer-heading { margin: 14px 24px 2px; font-size: 14px; font-weight: 700; color: var(--cc-mid); }
 
 /* My Shed + shopping list */
 .shed-form { margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; }
@@ -2041,14 +2034,6 @@ img, svg { display: block; max-width: 100%; }
 .readings-more { margin-top: 4px; }
 .readings-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--cc-ocean); }
 
-/* One "Need a hand?" card instead of two separate links. */
-.hand-card { padding: 4px 0; margin-bottom: 16px; }
-.hand-card h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--cc-depth); }
-.hand-card .section-head { padding: 6px 6px 2px 16px; }
-.hand-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px 16px; min-height: 60px; background: none; border: 0; border-top: 1px solid var(--gray-line); text-align: left; font: inherit; cursor: pointer; }
-.hand-row:first-of-type { border-top: 0; }
-.hand-row-title { font-size: 17px; font-weight: 700; color: var(--cc-ocean); }
-.hand-row-sub { font-size: 15px; line-height: 1.4; color: var(--cc-mid); }
 
 /* Test screen: the strip reader leads, the other ways sit under it. */
 .log-hero { display: flex; gap: 14px; align-items: center; width: 100%; padding: 18px 16px; margin: 4px 0 10px; min-height: 88px; border: 0; border-radius: var(--radius-xl); background: var(--grad-water); color: var(--white); text-align: left; font: inherit; cursor: pointer; box-shadow: var(--shadow-card); }
@@ -2107,7 +2092,6 @@ img, svg { display: block; max-width: 100%; }
 .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .section-head .plan-h2 { margin: 0; }
 .pump-hours .section-head + div > p:first-child { margin-top: 10px; }
-.hand-card { margin-top: 16px; }
 .teaser-head { align-items: flex-start; }
 .teaser-head .link-btn { margin-top: 4px; }
 .section-head > :first-child { min-width: 0; }

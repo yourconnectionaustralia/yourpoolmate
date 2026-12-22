@@ -26,8 +26,8 @@ test('each tool page has one h1, its own title and description, and the trial CT
     assert.match(html, /APP_URL: "https:\/\/app\.yourpoolmate\.com\.au"/);
     assert.match(html, /onclick="startFree\(\)">Start free — 30-day trial/);
     assert.match(html, /lang="en-AU"/);
-    assert.match(html, /Albert\+Sans/);
-    assert.doesNotMatch(html, /Newsreader|fonts\.googleapis\.com\/css2\?family=Inter/);
+    assert.match(html, /Inter\+Tight/);
+    assert.doesNotMatch(html, /Newsreader|fonts\.googleapis\.com\/css2\?family=Inter[:&]/);
     assert.doesNotMatch(html, /scan|OCR|test strip|photograph/i);
     assert.doesNotMatch(html, /\$79|\$49/);
   }

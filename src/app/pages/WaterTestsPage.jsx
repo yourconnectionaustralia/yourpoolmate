@@ -187,7 +187,7 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
       </button>
       <div className="log-ways">
         <button className="log-way" onClick={onScanTest}>
-          {Icon.camera}
+          {Icon.page}
           Scan test results
           <span className="test-field-aim">From a pool shop printout</span>
         </button>
@@ -198,7 +198,8 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
         </button>
       </div>
       {!showForm && (
-        <button className="btn btn-ghost btn-block" style={{ marginBottom: 20 }} onClick={() => setShowForm(true)}>
+        <button className="log-type" onClick={() => setShowForm(true)}>
+          <span aria-hidden="true">{Icon.keyboard}</span>
           Enter Test Results by typing
         </button>
       )}

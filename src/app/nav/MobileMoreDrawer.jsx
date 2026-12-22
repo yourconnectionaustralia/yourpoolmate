@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { SEASONAL_TIPS_LABEL } from '../data/season.js';
-import { Icon } from '../icons.jsx';
+import { Icon, NAV_ICONS } from '../icons.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // MOBILE MORE DRAWER (slide-up sheet)
 // ─────────────────────────────────────────────────────────────────
-// A light sheet (Dec 2026): same white as the app, no pin stars. The bottom
-// bar and Today's shortcuts are chosen in Profile → Layout.
+// A frosted sheet of picture tiles (Dec 2026): scan the pictures, tap one. The
+// frosting stays pale enough that every word keeps its contrast over any page.
+// No pin stars: the bar and Today's shortcuts are chosen in Profile → Layout.
 export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedback, feedbackNoteCount = 0, shopCount = 0, pendingActions = 0, nav = [], onSignOut }) {
   const sheetRef = useRef(null);
   const grabRef = useRef(null);
@@ -78,41 +79,38 @@ export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedbac
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Grouped, three or fewer to a group, so the sheet scans in chunks. Water
-  // tests is not here: the Test button in the bar already opens it. Screens
-  // already on the bottom bar are left out.
-  const groups = [
-    { title: 'Today', items: [
-      { view: 'health',    icon: Icon.waves,      label: 'Today' },
-      { view: 'plan',      icon: Icon.tip,        label: 'Plan', badge: pendingActions },
-      { view: 'history',   icon: Icon.record,     label: 'History' },
-      { view: 'chat',      icon: Icon.chat,       label: 'Ask Mate' },
-    ] },
-    { title: 'Fix and plan ahead', items: [
-      { view: 'fixer',     icon: Icon.tip,        label: 'Problem fixer' },
-      { view: 'schedule',  icon: Icon.calendar,   label: SEASONAL_TIPS_LABEL },
-    ] },
-    { title: 'Your pool', items: [
-      // One place with three tabs: My Shed, Shopping list, Costs.
-      { view: shopCount > 0 ? 'shop' : 'shed', icon: Icon.flask, label: 'Chemicals', badge: shopCount, also: ['shed', 'shop', 'costs'] },
-      { view: 'setup',     icon: Icon.settings,  label: 'Pool Setup' },
-      { view: 'equipment', icon: Icon.equipment,  label: 'Equipment' },
-    ] },
-  ]
-    .map((g) => ({ ...g, items: g.items.filter((it) => !(it.also ?? [it.view]).every((v) => nav.includes(v))) }))
-    .filter((g) => g.items.length > 0);
-  const row = (item) => (
-    <button
-      key={item.view}
-      className={`mobile-drawer-item ${(item.also ?? [item.view]).includes(activeView) ? 'active' : ''}`}
-      onClick={() => { onNav(item.view); onClose(); }}
-      data-tour={`drawer-${item.view}`}
-    >
-      <span className="mobile-drawer-icon">{item.icon}</span>
-      <span>{item.label}</span>
-      {item.badge > 0 && <span className="mobile-drawer-badge">{item.badge}</span>}
-    </button>
-  );
+  // One grid of pictures. Water tests is not here: the Test button in the bar
+  // already opens it. Screens already on the bottom bar are left out.
+  const items = [
+    { view: 'health',    label: 'Today' },
+    { view: 'plan',      label: 'Plan', badge: pendingActions },
+    { view: 'history',   label: 'History' },
+    { view: 'chat',      label: 'Ask Mate' },
+    { view: 'fixer',     label: 'Problem fixer' },
+    // One place with three tabs: My Shed, Shopping list, Costs.
+    { view: shopCount > 0 ? 'shop' : 'shed', icon: NAV_ICONS.shed, label: 'Chemicals', badge: shopCount, also: ['shed', 'shop', 'costs'] },
+    { view: 'setup',     label: 'Pool setup' },
+    { view: 'equipment', label: 'Equipment' },
+    { view: 'schedule',  label: SEASONAL_TIPS_LABEL },
+    { view: 'profile',   label: 'Profile' },
+  ].filter((it) => !(it.also ?? [it.view]).every((v) => nav.includes(v)));
+  const tile = (item) => {
+    const on = (item.also ?? [item.view]).includes(activeView);
+    return (
+      <button
+        key={item.view}
+        type="button"
+        className={`mobile-drawer-tile${on ? ' active' : ''}`}
+        aria-current={on ? 'page' : undefined}
+        onClick={() => { onNav(item.view); onClose(); }}
+        data-tour={`drawer-${item.view}`}
+      >
+        <span className="mobile-drawer-icon" aria-hidden="true">{item.icon ?? NAV_ICONS[item.view]}</span>
+        <span>{item.label}</span>
+        {item.badge > 0 && <span className="mobile-drawer-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span>}
+      </button>
+    );
+  };
 
   return (
     <>
@@ -121,14 +119,8 @@ export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedbac
         <button type="button" className="mobile-drawer-grab" ref={grabRef} onClick={onClose} aria-label="Close menu">
           <span className="mobile-drawer-handle" />
         </button>
-        {groups.map((g) => (
-          <section key={g.title} className="mobile-drawer-group" aria-label={g.title}>
-            <h2 className="mobile-drawer-heading">{g.title}</h2>
-            {g.items.map(row)}
-          </section>
-        ))}
-        <h2 className="mobile-drawer-heading">Account</h2>
-        {!nav.includes('profile') && row({ view: 'profile', icon: Icon.user, label: 'Profile' })}
+        <div className="mobile-drawer-grid">{items.map(tile)}</div>
+        <div className="mobile-drawer-foot">
         <button
           className="mobile-drawer-item"
           onClick={() => { onClose(); onHelp?.(); }}
@@ -157,6 +149,7 @@ export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedbac
             <span>Sign out</span>
           </button>
         )}
+        </div>
       </div>
     </>
   );

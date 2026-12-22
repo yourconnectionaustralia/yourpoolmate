@@ -14,6 +14,7 @@ import {
   amountForForm,
   differentAmountGuidance,
   doseLabel,
+  everydayName,
   isBuyable,
   optionAmount,
   parseAmount,
@@ -22,6 +23,7 @@ import {
 import { enoughInShed, formatAud, latestUnitPrice, ownerPack, planShortfall, productKeyForDose } from '../lib/shed.js';
 import { fmtMass, fmtVol } from '../lib/dosing.js';
 import { nextOpenStep } from '../lib/passedSteps.js';
+import { Icon } from '../app/icons.jsx';
 
 const whenText = (iso) => {
   if (!iso) return '';
@@ -34,6 +36,9 @@ const whenText = (iso) => {
   if (days < 14) return `${days} days ago`;
   return new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+const NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+const jobsTitle = (n) => `${NUMBER[n] ?? n} job${n === 1 ? '' : 's'} today`;
 
 // `skipped` = steps on the shopping list. `passed` = steps the owner chose to skip.
 export function nextStep(plan, done, skipped, passed = {}) {
@@ -146,7 +151,7 @@ function StepCard({ step, index, total, isNext, record, skippedItem, passedStep,
   if (record) {
     return (
       <article className="plan-step plan-step-done" aria-label={`Step ${index + 1} of ${total}: ${step.action}, added`}>
-        <span className="plan-step-check" aria-hidden="true">✓</span>
+        <span className="plan-step-check" aria-hidden="true">{Icon.check}</span>
         <div className="plan-step-main">
           <h3 className="plan-step-title">{step.action}</h3>
           <p className="plan-step-meta">
@@ -178,22 +183,18 @@ function StepCard({ step, index, total, isNext, record, skippedItem, passedStep,
       className={`plan-step${isNext ? ' plan-step-next' : ''}${skippedItem ? ' plan-step-skipped' : ''}`}
       aria-label={`Step ${index + 1} of ${total}: ${step.action}${skippedItem ? ', on the shopping list' : ''}`}
     >
+      {/* A later job opens first, so its safety note is seen before it can be ticked. */}
       <div className="plan-step-head">
-        <span className={`plan-step-num${isNext ? ' is-next' : ''}`} aria-hidden="true">{index + 1}</span>
+        <button type="button" className="tick-box" disabled={busy || mode === 'amount'} onClick={() => (expanded ? run(() => onAdded(step, skippedItem ? firstBuyable ?? option : option)) : setOpen(true))} aria-label={`${expanded ? 'Tick off' : 'Open'}: ${doseLabel(skippedItem ? firstBuyable ?? option : option)}`}>
+          <span aria-hidden="true">{Icon.check}</span>
+        </button>
         <div className="plan-step-main">
-          <p className="plan-step-eyebrow">
-            Step {index + 1} of {total}{isNext ? ' · do this next' : skippedItem ? ' · on the shopping list' : ''}
-          </p>
-          <h3 className="plan-step-title">{step.action}</h3>
-          <ul className="plan-options">
-            {step.options.map((o, i) => (
-              <li key={o.name}>
-                {i > 0 && <span className="plan-or">or </span>}
-                {o.summary ? o.summary : o.amount ? <><strong>{o.amount}</strong> {shortProduct(o.name)}</> : shortProduct(o.name).replace(/^\w/, (c) => (i === 0 ? c.toUpperCase() : c))}
-              </li>
-            ))}
-          </ul>
-          {enough && <p className="plan-enough">You have enough {shortProduct(option.name)} in the shed — no need to buy more.</p>}
+          {(isNext || skippedItem) && <p className="plan-step-eyebrow">{skippedItem ? 'On the shopping list' : 'Do this next'}</p>}
+          <h3 className="plan-step-title">
+            {isBuyable(option) ? <>Add <span className="plan-qty">{option.amount}</span> {everydayName(option.name)}</> : option.summary ?? doseLabel(option)}
+          </h3>
+          <p className="plan-step-meta">{step.action}</p>
+          {enough && <p className="plan-enough">You have enough {everydayName(option.name)} in the shed.</p>}
         </div>
       </div>
 
@@ -204,7 +205,7 @@ function StepCard({ step, index, total, isNext, record, skippedItem, passedStep,
               <p className="plan-note-box">On your shopping list{skippedItem.quantityLabel ? ` (${skippedItem.quantityLabel})` : ''}. Mark it added once you've put it in.</p>
               <div className="plan-step-buttons">
                 <button className="btn btn-primary btn-block" disabled={busy} onClick={() => run(() => onAdded(step, firstBuyable ?? option))}>
-                  I added {doseLabel(firstBuyable ?? option)}
+                  Done, I added it
                 </button>
                 <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => run(() => onUnskip(skippedItem))}>Take it off the shopping list</button>
                 <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => run(() => onPass(step))}>Skip this step</button>
@@ -241,8 +242,11 @@ function StepCard({ step, index, total, isNext, record, skippedItem, passedStep,
               )}
               <div className="plan-step-buttons">
                 <button className="btn btn-primary btn-block plan-dose-btn" disabled={busy} onClick={() => run(() => onAdded(step, option))}>
-                  {isBuyable(option) ? `I added ${doseLabel(option)}` : `Done: ${doseLabel(option)}`}
+                  {isBuyable(option) ? 'Done, I added it' : 'Done, it is set'}
                 </button>
+                {/* One clear button. The less common answers are one tap away. */}
+                <details className="plan-else">
+                  <summary>{firstBuyable ? "Different amount, or haven't got it?" : 'Not doing this one?'}</summary>
                 {firstBuyable && (
                   <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => setMode('amount')}>I added a different amount</button>
                 )}
@@ -252,6 +256,7 @@ function StepCard({ step, index, total, isNext, record, skippedItem, passedStep,
                   </button>
                 )}
                 <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => run(() => onPass(step))}>Skip this step</button>
+                </details>
               </div>
             </>
           )}
@@ -289,7 +294,7 @@ function ShedSummary({ plan, stock, done, passed = {}, testId, shopAvailable, on
           <strong>To buy:</strong>{' '}
           {toBuy.length ? toBuy.map((r) => `${r.buy.label} ${shortProduct(r.product)}`).join(', ') : 'nothing extra for this plan.'}
         </li>
-        {covered.map((r) => <li key={r.stepKey} className="plan-enough">From the shed: {shortProduct(r.product)} — you have enough.</li>)}
+        {covered.map((r) => <li key={r.stepKey} className="plan-enough">You have enough {everydayName(r.product)} in the shed.</li>)}
         {liquid && (
           <li>
             <strong>The chlorinator</strong> can do the work of about {fmtVol(liquid.millilitres)} of liquid chlorine
@@ -336,7 +341,7 @@ export default function PlanPage({
 
   return (
     <div className="plan-page">
-      <h1 className="page-title">{plan.steps.length ? "Today's plan" : 'Nothing to add'}</h1>
+      <h1 className="page-title">{!plan.steps.length ? 'Nothing to add' : plan.rain ? 'On hold for now' : allAdded || allHandled ? 'All done for today' : jobsTitle(plan.steps.length - addedCount - passedCount)}</h1>
       <p className="page-subtitle">
         From your test {whenText(test.createdAt)}{ctx.volumeL ? ` · ${ctx.volumeL.toLocaleString('en-AU')} L` : ''}
       </p>
@@ -410,6 +415,18 @@ export default function PlanPage({
             />
           </li>
         ))}
+        {/* The job people forget. It says how long to wait, never a clock time. */}
+        {plan.steps.length > 0 && !allAdded && !allHandled && !plan.rain && (
+          <li>
+            <div className="plan-step plan-step-last">
+              <span className="plan-step-icon" aria-hidden="true">{Icon.testTube}</span>
+              <div className="plan-step-main">
+                <h3 className="plan-step-title">Test again</h3>
+                <p className="plan-step-meta">About 24 hours after the last one, to see that it worked.</p>
+              </div>
+            </div>
+          </li>
+        )}
       </ol>
 
       {plan.steps.length > 0 && (
@@ -431,9 +448,13 @@ export default function PlanPage({
 
       <p className="dose-guidance">{plan.guidance}</p>
       <p className="dose-guidance">{POISONS_LINE}</p>
-      <button className="fixer-link" onClick={onOpenFixer}>
-        <span className="fixer-link-title">Water looking off?</span>
-        <span className="fixer-link-sub">Green, cloudy, stinging eyes, foam or stains: open the problem fixer.</span>
+      <button type="button" className="icon-row" onClick={onOpenFixer}>
+        <span className="icon-row-icon" aria-hidden="true">{Icon.wrench}</span>
+        <span className="icon-row-text">
+          <span className="icon-row-title">Water looking off?</span>
+          <span className="icon-row-sub">Green, cloudy, stinging eyes, foam or stains</span>
+        </span>
+        <span className="icon-row-go" aria-hidden="true">{Icon.chevron}</span>
       </button>
     </div>
   );

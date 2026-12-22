@@ -23,25 +23,16 @@
   padding: 5px 12px;
 }
 
-.pageHead {
+/* Same type size as the live swim call, so the shapes take the same room. */
+.title {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: 20px;
+  gap: 0.2em;
+  margin-top: 62px;
+  font-size: clamp(3.5rem, 17vw, 5.6rem);
 }
 
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.heroAction {
-  width: 100%;
-  margin-top: var(--space-2);
-}
+.dose { margin-top: 24px; }
 
 .stack {
   display: flex;

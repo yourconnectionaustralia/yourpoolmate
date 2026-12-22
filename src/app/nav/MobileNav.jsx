@@ -14,6 +14,7 @@ export function MobileNav({ activeView, onNav, pendingActions, onMore, onLogTest
       <button
         key={view}
         className={`mobile-nav-item ${activeView === view ? 'active' : ''}`}
+        aria-current={activeView === view ? 'page' : undefined}
         onClick={() => onNav(view)}
         data-tour={view}
       >
@@ -28,7 +29,7 @@ export function MobileNav({ activeView, onNav, pendingActions, onMore, onLogTest
   };
 
   return (
-    <nav className="mobile-nav">
+    <nav className="mobile-nav" aria-label="Main">
       {slot(nav[0])}
       {slot(nav[1])}
 

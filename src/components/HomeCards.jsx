@@ -1,107 +1,36 @@
 // File: src/components/HomeCards.jsx
 //
-// Cards for the Health Score home screen: the swim call with the next dose
+// Cards for the Health Score home screen: today's next job
 // one tap away, the last 30 days, this month's conditions, stock running
 // low, and the owner's pinned shortcuts.
 
-import { useState } from 'react';
 import { CollapseButton, useCollapsed } from '../app/collapse.jsx';
-import { doseLabel, everydayName, isBuyable } from '../lib/plan.js';
+import { Icon, NAV_ICONS } from '../app/icons.jsx';
+import { BigButton } from '../app/BigButton.jsx';
+import { everydayName, isBuyable } from '../lib/plan.js';
 import { periodWindow, scoreSummary, spendTotal, spendBuckets, formatAud, productName } from '../lib/shed.js';
 
-export const SWIM_PILL = { good: 'Swim-ready', wait: 'Hold off', stale: 'Test first', unknown: 'Test first' };
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// showHeader false: the home screen draws the pill, title and detail itself,
-// beside the score ring, and this renders only the next step.
-export function SwimCall({ plan, next, doneCount, done = {}, skipped = {}, passed = {}, shopCount, onAdded, onOpenPlan, onOpenShop, onLogTest, showHeader = true }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
-  const option = next?.options[0];
-  const tone = plan.swim.tone;
-
-  const add = async () => {
-    setBusy(true);
-    setProblem('');
-    try {
-      await onAdded(next, option);
-    } catch {
-      setProblem("That didn't save. Check your connection and try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="swim-call">
-      {showHeader && (
-        <>
-          <span className={`swim-pill swim-pill-${tone}`}>{SWIM_PILL[tone] ?? 'Test first'}</span>
-          <h2 className="swim-title">{plan.swim.title}</h2>
-          <p className="swim-detail">{plan.swim.detail}</p>
-        </>
-      )}
-
-      {plan.rain ? (
-        <div className="swim-next">
-          <p className="swim-detail">Your plan was worked out before the rain, so it is on hold until you test.</p>
-          <button className="btn btn-primary btn-block swim-dose" onClick={onLogTest}>Test the water</button>
-        </div>
-      ) : next && option ? (
-        <div className="swim-next">
-          {plan.steps.length > 1 && (
-            <div className="swim-progress">
-              <p className="swim-progress-text">
-                Step {Math.min(doneCount + 1, plan.steps.length)} of {plan.steps.length}
-              </p>
-              <div className="plan-progress-bar" aria-hidden="true">
-                {plan.steps.map((s) => (
-                  <span key={s.key} className={done[s.key] ? 'is-done' : s.key === next.key ? 'is-next' : passed[s.key] ? 'is-passed' : skipped[s.key] ? 'is-skipped' : ''} />
-                ))}
-              </div>
-            </div>
-          )}
-          {/* The instruction first, in the biggest type on the card. The button
-              under it only records that it was done. */}
-          <p className="swim-next-label">{next.action}</p>
-          {isBuyable(option) ? (
-            <p className="dose-line">
-              <span className="dose-verb">Add</span>{' '}
-              <span className="dose-amount">{option.amount}</span>{' '}
-              <span className="dose-product">{everydayName(option.name)}</span>
-            </p>
-          ) : (
-            <p className="dose-line"><span className="dose-product">{doseLabel(option)}</span></p>
-          )}
-          {(plan.beforeYouAdd ?? []).map((w) => (
-            <p key={w} className="swim-detail">{w}</p>
-          ))}
-          <button className="btn btn-primary btn-block swim-dose" disabled={busy} onClick={add}>
-            {busy ? 'Saving…' : isBuyable(option) ? 'Done, I added it' : "Done, that's set"}
-          </button>
-          <button className="btn btn-ghost btn-block" onClick={onOpenPlan}>
-            {next.options.length > 1 ? 'Other options and safety' : 'Safety and the full plan'}
-          </button>
-          {problem && <p role="alert" className="test-editor-problem">{problem}</p>}
-        </div>
-      ) : shopCount > 0 ? (
-        <div className="swim-next">
-          <p className="swim-next-label">{shopCount} item{shopCount === 1 ? '' : 's'} on the shopping list</p>
-          <p className="swim-detail">The rest of the plan waits on a shop run.</p>
-          <button className="btn btn-primary btn-block" onClick={onOpenShop}>Open the shopping list</button>
-        </div>
-      ) : plan.steps.length > 0 ? (
-        <div className="swim-next">
-          <p className="swim-next-label">
-            {plan.steps.some((s) => passed[s.key] && !done[s.key]) ? 'That is the plan for now' : `All ${plan.steps.length} steps added`}
-          </p>
-          <p className="swim-detail">
-            {doneCount > 0 ? 'Let the pump run, then test again in about 24 hours.' : 'You skipped every step. Test again when you are ready and the plan will update.'}
-          </p>
-          <button className="btn btn-primary btn-block" onClick={onLogTest}>Log the re-test</button>
-        </div>
-      ) : null}
-    </div>
-  );
+// What to do next, as one big button. The jobs are ticked off on the Plan
+// screen, where each one sits beside its safety note.
+export function NextJob({ plan, next, doneCount, done = {}, skipped = {}, passed = {}, shopCount, onOpenPlan, onOpenShop, onLogTest }) {
+  if (plan.rain) {
+    return <BigButton icon={Icon.testTube} title="Test the water" note="Your jobs are on hold until you do" onClick={onLogTest} />;
+  }
+  if (next) {
+    const option = next.options[0];
+    const left = plan.steps.filter((s) => !done[s.key] && !skipped[s.key] && !passed[s.key]).length;
+    const first = option && isBuyable(option) ? `${option.amount} ${everydayName(option.name)}` : next.action.toLowerCase().replace(/\bph\b/, 'pH');
+    return <BigButton icon={NAV_ICONS.plan} title="See today's jobs" note={left > 1 ? `${count(left, 'job')}. First up: ${first}` : `Just one: ${first}`} onClick={onOpenPlan} />;
+  }
+  if (shopCount > 0) {
+    return <BigButton icon={NAV_ICONS.shop} title="Open the shopping list" note={`${count(shopCount, 'item')}. The rest waits on a shop run`} onClick={onOpenShop} />;
+  }
+  if (plan.steps.length > 0) {
+    return <BigButton icon={Icon.testTube} title="Log the re-test" note={doneCount > 0 ? 'About 24 hours after the last job' : 'You skipped every job. A new test updates the list'} onClick={onLogTest} />;
+  }
+  return null;
 }
 
 function Change({ delta, goodWhen, label }) {
@@ -140,7 +69,7 @@ export function ThirtyDays({ tests, events, onOpen }) {
       <div className="teaser-grid">
         <div>
           <p className="teaser-label">Average score</p>
-          <p className="teaser-number">{score.average ?? '—'}</p>
+          <p className="teaser-number">{score.average ?? 'None'}</p>
           {score.change != null
             ? <Change delta={score.change} goodWhen="up" label="30 days before" />
             : <p className="teaser-change">{score.tests} test{score.tests === 1 ? '' : 's'}</p>}
@@ -249,8 +178,8 @@ export const SHORTCUTS = [
   { view: 'profile', title: 'Profile', hint: 'Membership, reminders, data' },
 ];
 
-// Plan is first: it is no longer on the default bottom bar (Dec 2026).
-export const DEFAULT_PINS = ['plan', 'shed', 'shop'];
+// Not Plan: Today's big button and the bottom bar both open it (Dec 2026).
+export const DEFAULT_PINS = ['shed', 'shop', 'costs'];
 export const PIN_CAP = 6;
 
 export function cleanPins(pins) {
@@ -275,9 +204,10 @@ export function Shortcuts({ pins, onOpen, badges = {} }) {
   return (
     <nav className="shortcuts" aria-label="Your shortcuts">
       {list.map((s) => (
-        <button key={s.view} className="shortcut" onClick={() => onOpen(s.view)}>
-          <span className="shortcut-title">{s.title}{badges[s.view] ? <span className="shortcut-badge">{badges[s.view]}</span> : null}</span>
-          <span className="shortcut-hint">{s.hint}</span>
+        <button key={s.view} className="shortcut" onClick={() => onOpen(s.view)} title={s.hint}>
+          <span className="shortcut-icon" aria-hidden="true">{NAV_ICONS[s.view]}</span>
+          <span className="shortcut-title">{s.title}</span>
+          {badges[s.view] ? <span className="shortcut-badge" aria-label={`${badges[s.view]} waiting`}>{badges[s.view]}</span> : null}
         </button>
       ))}
     </nav>

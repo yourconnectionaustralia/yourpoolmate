@@ -67,13 +67,11 @@ export function EquipmentPage({ equipment, onAdd, onUpdate, onDelete, autoOpenAd
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
-        <h1 className="page-title" style={{ margin: 0 }}>Equipment</h1>
-        {mode === 'list' && equipment.length > 0 && (
-          <button className="btn btn-ghost btn-sm" onClick={startNew}>+ Add</button>
-        )}
-      </div>
-      <p className="page-subtitle" style={{ marginBottom: 20 }}>Pump, filter, heater, and pool hardware</p>
+      <h1 className="page-title">Equipment</h1>
+      <p className="page-subtitle">Pump, filter, heater, and pool hardware</p>
+      {mode === 'list' && equipment.length > 0 && (
+        <button className="btn btn-ghost" style={{ marginBottom: 16 }} onClick={startNew}>+ Add equipment</button>
+      )}
 
       {/* Existing equipment list */}
       {equipment.length > 0 && (

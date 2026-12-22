@@ -5,6 +5,10 @@ import { useCallback, useState } from 'react';
 // tucked away next time. The swim call is never minimised: it is the answer.
 
 const KEY = 'ypm_collapsed_sections';
+// These start minimised, because their heading already gives the answer (pump
+// hours) or they can wait (last 30 days). Opening one is remembered too.
+const START_TUCKED = ['pump-hours', 'thirty-days'];
+const OPENED = 'open:';
 
 function readSet() {
   try {
@@ -16,13 +20,16 @@ function readSet() {
 }
 
 export function useCollapsed(id) {
-  const [collapsed, setCollapsed] = useState(() => readSet().includes(id));
+  const [collapsed, setCollapsed] = useState(() => {
+    const set = readSet();
+    return set.includes(id) || (START_TUCKED.includes(id) && !set.includes(OPENED + id));
+  });
   const toggle = useCallback(() => {
     setCollapsed((was) => {
       const next = !was;
       try {
-        const list = readSet().filter((x) => x !== id);
-        if (next) list.push(id);
+        const list = readSet().filter((x) => x !== id && x !== OPENED + id);
+        list.push(next ? id : OPENED + id);
         localStorage.setItem(KEY, JSON.stringify(list));
       } catch { /* private mode: still works for this visit */ }
       return next;

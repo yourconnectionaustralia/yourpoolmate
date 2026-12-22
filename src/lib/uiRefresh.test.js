@@ -65,9 +65,9 @@ test('warranty copy promises records, never protection', () => {
 test('Home sections can be minimised with a − at the top right; the swim call cannot', () => {
   const home = read('../app/pages/HealthScorePage.jsx');
   const cards = read('../components/HomeCards.jsx');
-  for (const id of ['readings', 'need-a-hand']) assert.match(home, new RegExp(`useCollapsed\\('${id}'\\)`));
+  assert.match(home, /useCollapsed\('readings'\)/);
   for (const id of ['pump-hours', 'thirty-days']) assert.match(cards, new RegExp(`useCollapsed\\('${id}'\\)`));
-  const hero = home.slice(home.indexOf('className={`card swim-hero'), home.indexOf('<SwimCall'));
+  const hero = home.slice(home.indexOf('className={`card swim-hero'), home.indexOf('<NextJob'));
   assert.doesNotMatch(hero, /CollapseButton/);
   const collapse = read('../app/collapse.jsx');
   assert.match(collapse, /aria-expanded=\{!collapsed\}/);

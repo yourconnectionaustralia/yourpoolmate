@@ -7,6 +7,8 @@
 
 import { useState } from 'react';
 import { CollapseButton, useCollapsed } from '../app/collapse.jsx';
+import { Icon, YARD_ICONS } from '../app/icons.jsx';
+import { WaveMark } from '../app/visuals.jsx';
 import { FLOOD_LINE, RAIN_STEPS } from '../lib/rain.js';
 import { weekday } from '../lib/weather.js';
 import { barrierNote, yardList } from '../lib/yardChecks.js';
@@ -29,6 +31,7 @@ export function RainCard({ rain, onRain, onClear, fell = null }) {
   if (!rain) {
     return (
       <section className="rain-ask" aria-label="Heavy rain">
+        <span className="rain-ask-icon" aria-hidden="true">{Icon.rain}</span>
         {fell
           ? <p><strong>Did your pool get {weekday(fell.date)}'s rain?</strong> If so, your last test may be out of date.</p>
           : <p><strong>Had heavy rain?</strong> Your last test may be out of date.</p>}
@@ -70,12 +73,13 @@ export function YardChecks({ events, state, certDate, onDone, onOpenSetup }) {
           <ul className="yard-list">
             {todo.map(({ task, state: s, text }) => (
               <li key={task.key}>
+                <span className="yard-icon" aria-hidden="true">{YARD_ICONS[task.key]}</span>
                 <div>
                   <p className="yard-label">{task.label}{s === 'due' && <span className="yard-due">{text}</span>}</p>
                   <p className="yard-tip">{task.tip}</p>
                 </div>
-                <button className="btn btn-ghost" disabled={busy !== ''} onClick={() => run(task.key, () => onDone(task))} aria-label={`${task.label}: checked today`}>
-                  {busy === task.key ? 'Saving…' : 'Checked'}
+                <button className="yard-tick" disabled={busy !== ''} onClick={() => run(task.key, () => onDone(task))} aria-label={`${task.label}: checked today`} title="Tick when checked">
+                  <span aria-hidden="true">{busy === task.key ? <WaveMark size={22} moving /> : Icon.check}</span>
                 </button>
               </li>
             ))}

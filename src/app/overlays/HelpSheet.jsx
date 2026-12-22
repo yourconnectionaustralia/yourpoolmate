@@ -6,8 +6,8 @@
 export function HelpSheet({ onClose, onReplayTour }) {
   const steps = [
     { n: '1', title: 'Enter your test results', body: 'Type the readings in, photograph your test strip, or scan your pool shop\'s printout with your camera. It fills the numbers in for you.' },
-    { n: '2', title: 'Check your Health Score', body: 'One number out of 100 tells you where your water stands. Green is swim-ready.' },
-    { n: '3', title: 'Follow the plan, in order', body: 'Plan lists what to add, in grams and millilitres for your pool. Tap "I added it" as you go. Re-test a day after dosing.' },
+    { n: '2', title: 'Check your Health Score', body: 'One number out of 100 tells you where your water stands. Whether you can swim is its own label at the top of Today. Go by that, not the score.' },
+    { n: '3', title: 'Follow the plan, in order', body: 'Plan lists what to add, in grams and millilitres for your pool. Tick each one as you go. Test again a day after dosing.' },
     { n: '4', title: 'Keep the shed stocked', body: 'Add what you buy to My Shed and the plan uses it first, tells you when not to buy more, and adds what you\'re short of to the shopping list.' },
   ];
   return (
@@ -41,7 +41,7 @@ export function HelpSheet({ onClose, onReplayTour }) {
         <div className="modal-actions">
           {onReplayTour && (
             <button className="btn btn-ghost btn-sm" onClick={onReplayTour}>
-              Replay the walkthrough
+              Show me around
             </button>
           )}
           <button className="btn btn-primary btn-sm" onClick={onClose}>Got it</button>

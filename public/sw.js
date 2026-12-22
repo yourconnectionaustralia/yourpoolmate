@@ -11,7 +11,7 @@
 // Bump CACHE_VERSION on any release that changes cached assets — old caches
 // are deleted on activate.
 
-const CACHE_VERSION = 'ypm-v6-faster-first-load';
+const CACHE_VERSION = 'ypm-v9-welcome';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/logo.svg', '/icon-192.png'];
 
 // A file that no longer exists is answered with the app's HTML page and

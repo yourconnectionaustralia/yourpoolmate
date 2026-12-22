@@ -78,9 +78,14 @@ export function WeatherCard({ days, postcode, timeZone, tests = [], onOpenProfil
       <p className="wx-line">{line.body}</p>
       {!collapsed && (
         <div id="wx-body">
-          <Week title="Last 7 days" days={past} {...week} />
           <Week title="This week" days={next} {...week} />
           <p className="wx-detail" aria-live="polite"><strong>{shown.date === today ? 'Today' : longDate(shown.date)}.</strong> {dayText(shown, today)}.</p>
+          {past.length > 0 && (
+            <details className="wx-past">
+              <summary>Last 7 days</summary>
+              <Week title="Last 7 days" days={past} {...week} />
+            </details>
+          )}
           <p className="wx-note">
             Bars show rain in mm. Estimates for {postcode}, so your backyard may differ.{' '}
             <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>

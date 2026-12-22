@@ -71,7 +71,6 @@ test('the home screen leads with the swim call and does not invent local weather
   assert.match(app, /className=\{`card swim-hero swim-hero-\$\{tone\}`\}/);
   assert.match(app, /<HealthScoreRing score=\{score\} size=\{104\} \/>/);
   assert.match(app, /\{showQuietLine && <p className="score-quiet">\{goodWaterLine\(lastTest\)\}<\/p>\}/);
-  assert.match(app, /<SwimCall[\s\S]*?showHeader=\{false\}/);
   // The ring starts filling at once: no grey pause.
   assert.match(css, /\.score-ring-fill \{ animation: scoreFill 1\.2s [^;]*both; \}/);
   // Climate on the home screen is a labelled monthly average, never a forecast.
