@@ -1,10 +1,11 @@
 // Ask Mate: pool questions answered by Claude, using the owner's pool
 // details. Chats are saved (migration 022) and limited per month by the
 // pool-chat edge function, which is the only thing that writes them.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { trackEvent } from '../lib/analytics.js';
-import { WaveLoader } from '../app/visuals.jsx';
+import { Icon } from '../app/icons.jsx';
+import { WaveLoader, WaveMark } from '../app/visuals.jsx';
 
 const STARTERS = [
   'Why is my pool cloudy?',
@@ -39,16 +40,25 @@ function whenText(iso) {
   return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' }).format(new Date(iso));
 }
 
-export default function AskMate({ userId, getContext, onOpenPlan }) {
+export default function AskMate({ userId, getContext, onOpenPlan, initialDraft = '' }) {
   const [allowance, setAllowance] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [current, setCurrent] = useState(null); // { id, title } | null for a new chat
   const [messages, setMessages] = useState([]);
   const [questionsLeft, setQuestionsLeft] = useState(null);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialDraft);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const endRef = useRef(null);
+  const inputRef = useRef(null);
+
+  // The box grows with the question, from one line up to five.
+  useLayoutEffect(() => {
+    const box = inputRef.current;
+    if (!box) return;
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight + 2, 150)}px`;
+  }, [draft]);
 
   const loadSessions = useCallback(async () => {
     const { data } = await supabase
@@ -125,7 +135,7 @@ export default function AskMate({ userId, getContext, onOpenPlan }) {
   return (
     <div className="ask-mate">
       <h1 className="page-title">Ask Mate</h1>
-      <p className="page-subtitle">Pool questions answered in plain English, using your pool's details.</p>
+      <p className="page-subtitle">Plain-English answers that know your pool's litres and latest readings.</p>
 
       {allowance && (
         <p className="ask-allowance" role="status">
@@ -136,7 +146,7 @@ export default function AskMate({ userId, getContext, onOpenPlan }) {
 
       {current || messages.length ? (
         <div className="ask-thread-head">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={newChat}>← All chats</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={newChat}><span aria-hidden="true">{Icon.back}</span>All chats</button>
           {questionsLeft != null && (
             <span className="ask-left">{questionsLeft} question{questionsLeft === 1 ? '' : 's'} left in this chat</span>
           )}
@@ -163,28 +173,12 @@ export default function AskMate({ userId, getContext, onOpenPlan }) {
         <div className="ask-starters">
           <p className="ask-starters-label">Try one of these</p>
           {STARTERS.map((s) => (
-            <button key={s} type="button" className="ask-starter" onClick={() => ask(s)} disabled={busy}>{s}</button>
+            <button key={s} type="button" className="ask-starter" onClick={() => ask(s)} disabled={busy}><span>{s}</span><span className="icon-row-go" aria-hidden="true">{Icon.chevron}</span></button>
           ))}
         </div>
       )}
 
-      {canAsk ? (
-        <form className="ask-form" onSubmit={(e) => { e.preventDefault(); ask(); }}>
-          <label htmlFor="ask-input" className="input-label">{current ? 'Ask a follow-up' : 'Your question'}</label>
-          <textarea
-            id="ask-input"
-            className="input ask-input"
-            rows={3}
-            maxLength={1000}
-            value={draft}
-            placeholder={current ? 'e.g. How long until we can swim?' : "e.g. My water's gone green after the rain. What do I do first?"}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy || !draft.trim()}>
-            {busy ? 'Asking…' : 'Ask Mate'}
-          </button>
-        </form>
-      ) : (
+      {!canAsk && (
         <div className="callout callout-info">
           <div className="callout-body">
             {current
@@ -214,6 +208,26 @@ export default function AskMate({ userId, getContext, onOpenPlan }) {
             ))}
           </ul>
         </section>
+      )}
+
+      {/* Always within thumb reach, just above the bottom bar. */}
+      {canAsk && (
+        <form className="ask-form" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+          <label htmlFor="ask-input" className="visually-hidden">{current ? 'Ask a follow-up' : 'Your question'}</label>
+          <textarea
+            id="ask-input"
+            ref={inputRef}
+            className="ask-input"
+            rows={1}
+            maxLength={1000}
+            value={draft}
+            placeholder={current ? 'Ask a follow-up' : 'Ask about your pool'}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button type="submit" className="ask-send" disabled={busy || !draft.trim()} aria-label={busy ? 'Asking' : 'Send to Ask Mate'}>
+            {busy ? <WaveMark size={22} tone="white" moving /> : Icon.send}
+          </button>
+        </form>
       )}
     </div>
   );

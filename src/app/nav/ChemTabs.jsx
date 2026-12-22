@@ -14,7 +14,7 @@ export const CHEM_VIEWS = TABS.map((t) => t.view);
 
 export function ChemTabs({ activeView, onNav, shopCount = 0 }) {
   return (
-    <nav className="chem-tabs" aria-label="Chemicals">
+    <div className="chem-band"><nav className="chem-tabs" aria-label="Chemicals">
       {TABS.map((t) => (
         <button
           key={t.view}
@@ -27,6 +27,6 @@ export function ChemTabs({ activeView, onNav, shopCount = 0 }) {
           {t.view === 'shop' && shopCount > 0 && <span className="chem-tab-badge">{shopCount}</span>}
         </button>
       ))}
-    </nav>
+    </nav></div>
   );
 }

@@ -72,10 +72,12 @@ test('no seasonal tip tells owners to run under the 1 ppm the swim call needs', 
   assert.doesNotMatch(text, /3× faster/);
 });
 
-test('the next dose says what to add, big, before the button that records it', () => {
-  const cards = readFileSync(new URL('../components/HomeCards.jsx', import.meta.url), 'utf8');
-  assert.ok(cards.indexOf('className="dose-amount"') > 0);
-  assert.ok(cards.indexOf('className="dose-amount"') < cards.indexOf('swim-dose" disabled={busy}'));
+test('the next job says what to add, big, before the button that records it', () => {
+  const plan = readFileSync(new URL('../components/PlanPage.jsx', import.meta.url), 'utf8');
+  assert.ok(plan.indexOf('className="plan-qty"') > 0);
+  assert.ok(plan.indexOf('className="plan-qty"') < plan.indexOf('plan-dose-btn" disabled={busy}'));
+  // Today names the first job and its amount on the button that opens the list.
+  assert.match(readFileSync(new URL('../components/HomeCards.jsx', import.meta.url), 'utf8'), /First up: \$\{first\}/);
 });
 
 test('screens open at the top, averages are gone from Home, and the bar adds the home-bar space', () => {

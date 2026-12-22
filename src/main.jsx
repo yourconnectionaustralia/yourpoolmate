@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './index.css'
+import './look.css'
 import App from './App.jsx'
 import ReportView from './components/ReportView.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'

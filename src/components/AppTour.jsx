@@ -1,20 +1,13 @@
 // File: src/components/AppTour.jsx
 //
-// Post-onboarding walkthrough.
-//
-// Runs straight after GuestOnboarding completes: five popups anchored to the
-// real navigation, each one switching the app to that view so the user is
-// looking at the actual page while it is described. Every popup carries a
-// "Next" button, a progress row and an always-available × — the tour is never
-// a trap (same rule as the onboarding sheet).
-//
-// The last stop is Equipment, and it ends with "Add my equipment", which opens
-// the add form rather than just closing the tour.
+// "Show me around": four popups anchored to the real navigation, each one
+// switching the app to that view so the owner is looking at the actual page
+// while it is described. It only runs when asked for (Today's getting started
+// list, or Help), and Close is always there.
 //
 // Anchoring: nav items carry data-tour="<name>". Both the desktop sidebar and
 // the mobile bottom nav use the same names, so the first *visible* match wins.
-// Setup and Equipment live behind "More" on mobile, so those steps fall back to
-// the More button and use the copy in `bodyByAnchor`.
+// History can be swapped off the bar, so it falls back to More.
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import styles from './AppTour.module.css'
@@ -24,50 +17,29 @@ export const TOUR_STEPS = [
     id: 'health',
     view: 'health',
     anchors: ['health', 'more'],
-    title: 'Your Health Score',
-    body: "One number, 0–100, for how your water is tracking. Open this first — if it's green, there's nothing to do today.",
+    title: 'Start here',
+    body: "Today tells you if it's right to swim and what to do next. Go by the swim label, not just the score.",
   },
   {
     id: 'tests',
     view: 'tests',
     anchors: ['tests'],
     title: 'Test your water',
-    body: 'Tap Test to type your readings in, speak them, or photograph a pool shop printout and let the scanner read it. You check every number before it is saved.',
+    body: 'Photograph a strip or a pool shop printout, say it out loud, or type it in. You check every number before it is saved.',
   },
   {
     id: 'plan',
     view: 'plan',
     anchors: ['plan', 'more'],
-    title: "Today's plan",
-    body: 'After a test, the plan lists what to add, in the right order, in grams and millilitres for your pool. Tap "I added it" as you go — each dose goes in your history, and anything you haven\'t bought yet goes on the shopping list.',
+    title: "Today's jobs",
+    body: 'What to add, in the right order, in grams and millilitres for your pool. Tick each one as you go.',
   },
   {
     id: 'history',
     view: 'history',
     anchors: ['history', 'more'],
-    title: 'Chemistry log',
-    body: 'Every test and treatment, kept on a timeline. This is the record that backs up a warranty claim, so it is worth keeping current.',
-  },
-  {
-    id: 'setup',
-    view: 'setup',
-    anchors: ['setup', 'more'],
-    title: 'Pool setup',
-    body: 'Your pool volume, shape and sanitiser live here. Change them any time — dosing recalculates straight away.',
-    bodyByAnchor: {
-      more: 'Under More you will find Pool setup — your volume, shape and sanitiser. Change them any time and dosing recalculates straight away.',
-    },
-  },
-  {
-    id: 'equipment',
-    view: 'equipment',
-    anchors: ['equipment', 'more'],
-    title: 'Last one — your equipment',
-    body: 'Add your pump, filter, chlorinator and heater. It takes a minute and it sharpens your maintenance reminders, service intervals and salt targets.',
-    bodyByAnchor: {
-      more: 'Equipment sits under More. Add your pump, filter, chlorinator and heater — it sharpens your maintenance reminders, service intervals and salt targets.',
-    },
-    cta: 'Add my equipment',
+    title: 'Your record',
+    body: 'Every test and dose is kept with its date. If you ever make a warranty claim, they may ask for it.',
   },
 ]
 
@@ -79,7 +51,7 @@ function findVisibleAnchor(names) {
     const els = document.querySelectorAll(`[data-tour="${name}"]`)
     for (const el of els) {
       const r = el.getBoundingClientRect()
-      // offsetParent is null for display:none — belt and braces with the rect.
+      // offsetParent is null for display:none, belt and braces with the rect.
       if (r.width > 0 && r.height > 0) return { el, name }
     }
   }
@@ -115,7 +87,7 @@ export function AppTour({ steps = TOUR_STEPS, onNavigate, onFinish, onDismiss })
     setAnchorName(found?.name ?? null)
 
     if (!found) {
-      // No nav on screen — centre the popup over a plain scrim.
+      // No nav on screen, centre the popup over a plain scrim.
       setSpot(null)
       setPlacement('none')
       setPos({ top: Math.max(16, (vh - ph) / 2), left: Math.max(16, (vw - pw) / 2) })
@@ -227,12 +199,12 @@ export function AppTour({ steps = TOUR_STEPS, onNavigate, onFinish, onDismiss })
         {placement === 'bottom' && <span className={styles.caret + ' ' + styles.caretBottom} style={{ left: caret }} />}
 
         <div className={styles.head}>
-          <span className={styles.step}>Step {index + 1} of {steps.length}</span>
+          <span className={styles.step}>{index + 1} of {steps.length}</span>
           <button
             type="button"
             className={styles.close}
             onClick={close}
-            aria-label="Close the walkthrough"
+            aria-label="Close"
           >
             <span aria-hidden="true">×</span>
           </button>

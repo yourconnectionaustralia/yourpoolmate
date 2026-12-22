@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import styles from './AuthScreen.module.css'
 import { PoolIcon } from './PoolIcon.jsx'
+import { Icon } from '../app/icons.jsx'
+import { BigButton } from '../app/BigButton.jsx'
 import { trackEvent } from '../lib/analytics.js'
 import {
   MIN_PASSWORD_LENGTH,
@@ -11,7 +13,7 @@ import {
   isPasswordRuleError,
   passwordProblem,
 } from '../lib/passwordRules.js'
-import PoolFirstSetup, { StepCount, SIGNUP_TOTAL_STEPS } from './PoolFirstSetup.jsx'
+import PoolFirstSetup, { POOL_SETUP_STEPS, StepCount, SIGNUP_TOTAL_STEPS } from './PoolFirstSetup.jsx'
 import { EMPTY_POOL_ANSWERS, hasPoolAnswers, loadPendingPool, poolAnswersFromLink, savePendingPool } from '../lib/pendingPool.js'
 
 // Seconds Supabase enforces between confirmation-email resends for the
@@ -65,31 +67,41 @@ function BrandMark({ size = 56 }) {
   )
 }
 
+function PoolRing({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      <circle cx="50" cy="50" r="35" fill="none" stroke="#fff" strokeWidth="26" />
+      <circle cx="50" cy="50" r="35" fill="none" stroke="#FFD166" strokeWidth="26" strokeDasharray="27.49 27.49" />
+    </svg>
+  )
+}
+
 // 50/50 split: the form on the left, a brand panel on the right.
 // On phones the brand panel is hidden and the form fills the screen.
-function AuthLayout({ children }) {
+function AuthLayout({ children, start = false }) {
   return (
     <div className={styles.split}>
       <main className={styles.formSide}>
-        <div className={styles.formInner}>{children}</div>
+        <div className={`${styles.formInner}${start ? ` ${styles.startInner}` : ''}`}>{children}</div>
       </main>
       <aside className={styles.brandSide} aria-label="About Your Pool Mate">
+        <PoolRing className={styles.brandRing} />
         <div className={styles.brandInner}>
-          <div className={styles.brandLogo}>
+          {!start && <div className={styles.brandLogo}>
             <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden="true">
               <circle cx="24" cy="24" r="17" fill="none" stroke="#fff" strokeWidth="3.2" />
               <path d="M7.3 27 Q 15.65 23 24 27 T 40.7 27 A 17 17 0 0 1 7.3 27 Z" fill="#fff" />
             </svg>
             <span>Your Pool Mate</span>
-          </div>
-          <h2 className={styles.brandHeading}>Your pool. Your mate. Your water, sorted.</h2>
+          </div>}
+          {!start && <h2 className={styles.brandHeading}>Your pool. Your mate. Your water, sorted.</h2>}
           <ul className={styles.brandProps}>
             <li>Know your pool's health at a glance</li>
             <li>Exactly what chemicals to add, and how much</li>
-            <li>Timestamped records, the kind pool warranties ask for</li>
+            <li>The dated record pool warranties ask for</li>
             <li>Scan your pool shop test and it fills itself in</li>
           </ul>
-          <p className={styles.brandNote}>30 days free. No credit card.</p>
+          {!start && <p className={styles.brandNote}>30 days free. No credit card.</p>}
         </div>
       </aside>
     </div>
@@ -230,6 +242,19 @@ export default function AuthScreen() {
     const t = setTimeout(() => setCooldown(c => c - 1), 1000)
     return () => clearTimeout(t)
   }, [cooldown])
+
+  // Back from the login returns to the last question; Edit starts at the first.
+  const [poolStep, setPoolStep] = useState(1)
+  function openPool(step = 1) {
+    setPoolStep(step)
+    setMode('pool')
+  }
+
+  // The red password message goes as soon as the new password is good enough.
+  function typeNewPassword(value, save) {
+    save(value)
+    if (!passwordProblem(value)) setError(e => (e === PASSWORD_RULES_ERROR ? '' : e))
+  }
 
   function resetFlowState() {
     setError('')
@@ -399,8 +424,10 @@ export default function AuthScreen() {
       return (
         <AuthLayout>
           <div className={styles.formWrap}>
-            <div className={styles.successIcon}><PoolIcon name="checkCircle" size={44} /></div>
-            <h2 className={styles.formHeading}>Password updated</h2>
+            <header className={styles.band}>
+              <div className={styles.successIcon}><PoolIcon name="checkCircle" size={44} /></div>
+              <h2 className={styles.formHeading}>Password updated</h2>
+            </header>
             <p className={styles.formSubtext}>
               Your password has been changed. You're all set — loading your pool mate…
             </p>
@@ -411,7 +438,9 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <h2 className={styles.formHeading}>Set a new password</h2>
+          <header className={styles.band}>
+            <h2 className={styles.formHeading}>Set a new password</h2>
+          </header>
           <p className={styles.formSubtext}>Choose a new password for your account.</p>
 
           <form onSubmit={handleUpdatePassword} className={styles.form} noValidate>
@@ -420,7 +449,7 @@ export default function AuthScreen() {
               label="New password"
               autoComplete="new-password"
               value={newPassword}
-              onChange={e => setNewPassword(e.target.value)}
+              onChange={e => typeNewPassword(e.target.value, setNewPassword)}
               placeholder="Choose a new password"
               minLength={MIN_PASSWORD_LENGTH}
               required
@@ -454,8 +483,10 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <div className={styles.successIcon}><PoolIcon name="userCheck" size={44} /></div>
-          <h2 className={styles.formHeading}>You've already got an account</h2>
+          <header className={styles.band}>
+            <div className={styles.successIcon}><PoolIcon name="userCheck" size={44} /></div>
+            <h2 className={styles.formHeading}>You've already got an account</h2>
+          </header>
           <p className={styles.formSubtext}>
             There's already an account for <strong>{email}</strong>, so we haven't
             sent a new confirmation email. Sign in with your password, or reset it
@@ -486,8 +517,10 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <div className={styles.successIcon}><PoolIcon name="mail" size={44} /></div>
-          <h2 className={styles.formHeading}>Check your email</h2>
+          <header className={styles.band}>
+            <div className={styles.successIcon}><PoolIcon name="mail" size={44} /></div>
+            <h2 className={styles.formHeading}>Check your email</h2>
+          </header>
           <p className={styles.formSubtext}>
             We've sent a confirmation link to <strong>{email}</strong>.
             Click it to activate your account and start your free trial.
@@ -548,8 +581,10 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <div className={styles.successIcon}><PoolIcon name="mail" size={44} /></div>
-          <h2 className={styles.formHeading}>Check your email</h2>
+          <header className={styles.band}>
+            <div className={styles.successIcon}><PoolIcon name="mail" size={44} /></div>
+            <h2 className={styles.formHeading}>Check your email</h2>
+          </header>
           <p className={styles.formSubtext}>
             If an account exists for <strong>{email}</strong>, we've sent a
             sign-in link. Tap it to get into your pool mate.
@@ -573,8 +608,10 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <div className={styles.successIcon}><PoolIcon name="mail" size={44} /></div>
-          <h2 className={styles.formHeading}>Check your email</h2>
+          <header className={styles.band}>
+            <div className={styles.successIcon}><PoolIcon name="mail" size={44} /></div>
+            <h2 className={styles.formHeading}>Check your email</h2>
+          </header>
           <p className={styles.formSubtext}>
             If an account exists for <strong>{email}</strong>, we've sent a link to
             reset your password. Tap it to choose a new one.
@@ -596,13 +633,13 @@ export default function AuthScreen() {
   // ── Trial start screen ─────────────────────────────────────
   if (mode === 'start') {
     return (
-      <AuthLayout>
+      <AuthLayout start>
         <div className={styles.card}>
-          <div className={styles.hero}>
-            <div className={styles.logoHalo}><BrandMark size={52} /></div>
-            <h1 className={styles.heading}>Your Pool Mate</h1>
-            <p className={styles.tagline}>Your pool. Your mate. Your water, sorted.</p>
-          </div>
+          <header className={`${styles.band} ${styles.startBand}`}>
+            <PoolRing className={styles.startRing} />
+            <p className={styles.heroBrand}><BrandMark size={30} />Your Pool Mate</p>
+            <h1 className={styles.heroTitle}><span>Your pool. </span><span>Your mate. </span><span>Your water, sorted.</span></h1>
+          </header>
           {accountDeleted && (
             <p className={styles.formSubtext} role="status" style={{ textAlign: 'center', marginTop: 12 }}>
               Your account and everything in it has been deleted. Thanks for giving Your Pool Mate a go.
@@ -611,37 +648,23 @@ export default function AuthScreen() {
 
           <ul className={styles.valueProps}>
             <li className={styles.prop}>
-              <span className={styles.propIcon}><PoolIcon name="droplet" size={20} /></span>
-              <span>Know your pool's health at a glance</span>
+              <span className={styles.propIcon}>{Icon.camera}</span>
+              <span>Photograph your test and it fills itself in</span>
             </li>
             <li className={styles.prop}>
-              <span className={styles.propIcon}><PoolIcon name="target" size={20} /></span>
-              <span>Exactly what chemicals to add — no guessing</span>
+              <span className={styles.propIcon}>{Icon.plan}</span>
+              <span>See what to add, in grams and millilitres</span>
             </li>
             <li className={styles.prop}>
-              <span className={styles.propIcon}><PoolIcon name="clipboard" size={20} /></span>
-              <span>Keeps the timestamped records pool warranties ask for</span>
-            </li>
-            <li className={styles.prop}>
-              <span className={styles.propIcon}><PoolIcon name="camera" size={20} /></span>
-              <span>Scan your pool shop test — auto-fills in seconds</span>
+              <span className={styles.propIcon}>{Icon.record}</span>
+              <span>Keep the dated record pool warranties ask for</span>
             </li>
           </ul>
-
-          <div className={styles.trialBadge}>
-            <span className={styles.trialDays}>30 days free</span>
-            <span className={styles.trialNote}>No credit card required</span>
-          </div>
 
           {error && <p className={styles.error} role="alert">{error}</p>}
 
           <div className={styles.actions}>
-            <button
-              className={styles.btnPrimary}
-              onClick={() => { resetFlowState(); setMode('pool') }}
-            >
-              Start free trial
-            </button>
+            <BigButton icon={Icon.settings} title="Set up my pool" note="30 days free. No credit card." onClick={() => { resetFlowState(); openPool() }} />
             <button
               className={styles.btnSecondary}
               onClick={() => { resetFlowState(); setMode('login') }}
@@ -664,7 +687,9 @@ export default function AuthScreen() {
           answers={poolAnswers}
           setAnswers={setPoolAnswers}
           onBack={() => { resetFlowState(); setMode('start') }}
+          onSave={savePendingPool}
           onDone={() => { resetFlowState(); setMode('signup') }}
+          startAt={poolStep}
         />
       </AuthLayout>
     )
@@ -675,10 +700,12 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('login') }} aria-label="Back">
-            Back
-          </button>
-          <h2 className={styles.formHeading}>Reset your password</h2>
+          <header className={styles.band}>
+            <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('login') }}>
+              <span aria-hidden="true">{Icon.back}</span>Back
+            </button>
+            <h2 className={styles.formHeading}>Reset your password</h2>
+          </header>
           <p className={styles.formSubtext}>
             Enter your email and we'll send you a link to set a new password.
           </p>
@@ -720,10 +747,12 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('login') }} aria-label="Back">
-            Back
-          </button>
-          <h2 className={styles.formHeading}>Email me a sign-in link</h2>
+          <header className={styles.band}>
+            <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('login') }}>
+              <span aria-hidden="true">{Icon.back}</span>Back
+            </button>
+            <h2 className={styles.formHeading}>Email me a sign-in link</h2>
+          </header>
           <p className={styles.formSubtext}>
             No password needed. We'll send a link to your email — tap it and
             you're in.
@@ -763,16 +792,18 @@ export default function AuthScreen() {
     return (
       <AuthLayout>
         <div className={styles.formWrap}>
-          <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('pool') }} aria-label="Back">
-            Back
-          </button>
-          <StepCount step={SIGNUP_TOTAL_STEPS} />
-          <h2 className={styles.formHeading}>Now create your login</h2>
+          <header className={styles.band}>
+            <button className={styles.backBtn} onClick={() => { resetFlowState(); openPool(POOL_SETUP_STEPS) }}>
+              <span aria-hidden="true">{Icon.back}</span>Back
+            </button>
+            <StepCount step={SIGNUP_TOTAL_STEPS} />
+            <h2 className={styles.formHeading}>Last bit. Your login.</h2>
+          </header>
           <p className={styles.formSubtext}>
-            So your pool and every test you log are saved to your account. 30 days free. No credit card.
+            This keeps your pool and every test you log safe in your own account. 30 days free. No credit card.
           </p>
 
-          <PoolSummary answers={poolAnswers} onEdit={() => { resetFlowState(); setMode('pool') }} />
+          <PoolSummary answers={poolAnswers} onEdit={() => { resetFlowState(); openPool() }} />
 
           <GoogleButton onClick={handleGoogleSignup} disabled={loading} />
           <OrDivider>or sign up with email</OrDivider>
@@ -823,7 +854,7 @@ export default function AuthScreen() {
               label="Password"
               autoComplete="new-password"
               value={password}
-              onChange={e => setPassword(e.target.value)}
+              onChange={e => typeNewPassword(e.target.value, setPassword)}
               placeholder="Choose a password"
               minLength={MIN_PASSWORD_LENGTH}
               required
@@ -856,11 +887,12 @@ export default function AuthScreen() {
   return (
     <AuthLayout>
       <div className={styles.formWrap}>
-        <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('start') }} aria-label="Back">
-          Back
-        </button>
-        <div className={styles.brandRow}><BrandMark size={36} /></div>
-        <h2 className={styles.formHeading}>Welcome back</h2>
+        <header className={styles.band}>
+          <button className={styles.backBtn} onClick={() => { resetFlowState(); setMode('start') }}>
+              <span aria-hidden="true">{Icon.back}</span>Back
+          </button>
+          <h2 className={styles.formHeading}>Welcome back</h2>
+        </header>
 
         <GoogleButton onClick={handleGoogle} disabled={loading} />
         <OrDivider>or sign in with email</OrDivider>
@@ -918,7 +950,7 @@ export default function AuthScreen() {
 
         <p className={styles.switchMode}>
           Don't have an account?{' '}
-          <button className={styles.linkBtn} onClick={() => { resetFlowState(); setMode('pool') }}>Start free trial</button>
+          <button className={styles.linkBtn} onClick={() => { resetFlowState(); openPool() }}>Start free trial</button>
         </p>
       </div>
     </AuthLayout>

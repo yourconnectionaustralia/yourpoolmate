@@ -1,4 +1,3 @@
-import { PoolIcon } from '../../components/PoolIcon.jsx';
 import { SEASONAL_TIPS } from '../data/season.js';
 import { Icon } from '../icons.jsx';
 
@@ -9,12 +8,7 @@ export function SeasonalTipsPage({ season }) {
   const data = SEASONAL_TIPS[season] || SEASONAL_TIPS.Autumn;
   return (
     <div>
-      <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ color: 'var(--blue)', display: 'inline-flex' }}>
-          <PoolIcon name={data.icon} size={26} />
-        </span>
-        {season} Tips
-      </h1>
+      <h1 className="page-title">{season} Tips</h1>
       <p className="page-subtitle">{data.intro}</p>
 
       <div className="card-section" style={{ marginBottom: 16 }}>

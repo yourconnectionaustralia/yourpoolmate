@@ -48,6 +48,7 @@ export function planAfterRain(plan, rain) {
   if (!plan || !rain) return plan;
   const swim = plan.swim.tone === 'wait' ? plan.swim : {
     tone: 'stale',
+    why: 'rain',
     title: 'Test before anyone swims',
     detail: 'Heavy rain can dilute the chlorine and wash dirt in, so your last test may be out of date.',
   };

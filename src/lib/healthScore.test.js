@@ -69,10 +69,8 @@ test('live app greets only on the Health Score header and softens vinyl calcium'
   const app = appSource();
   const chart = readFileSync(new URL('../components/WaterTrendChart.jsx', import.meta.url), 'utf8');
 
-  // A small greeting above the swim call, on both the scored and empty home screens.
-  const headers = app.match(/<p className="home-greeting">\{greeting\}<\/p>/g);
-  assert.equal(headers?.length, 2);
-  assert.match(app, /function formatRelative[\s\S]*?function melbourneGreeting/);
+  // The day above the friendly line, on both the scored and empty home screens.
+  assert.equal(app.match(/<p className="home-day">\{day\}<\/p>/g)?.length, 2);
   assert.match(app, /<h1 className="page-title">Water Tests<\/h1>/);
   assert.match(app, /<h1 className="page-title">Chemistry log<\/h1>/);
   assert.match(app, /<h1 className="page-title">Pool setup<\/h1>/);

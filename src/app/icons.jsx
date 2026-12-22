@@ -3,6 +3,10 @@
 // ─────────────────────────────────────────────────────────────────
 // DESIGN SYSTEM ICONS — inline SVG only, no library dependency
 // ─────────────────────────────────────────────────────────────────
+const line = (art) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{art}</svg>
+);
+
 export const Icon = {
   waves: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -24,7 +28,7 @@ export const Icon = {
   ),
   settings: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9h16M9 4v16"/>
+      <path d="M3 7.5C3 5 5 4 8 4h8c3 0 5 1 5 3.5v9c0 2.5-2 3.5-5 3.5H8c-3 0-5-1-5-3.5z"/><path d="M3 12c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0"/>
     </svg>
   ),
   equipment: (
@@ -147,11 +151,49 @@ export const Icon = {
       <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="white"/><circle cx="15" cy="17" r="2.2" fill="white"/>
     </svg>
   ),
+  // ── Icon set (Dec 2026): one picture per thing, so a screen can be
+  // read at a glance. No two screens on the bar or in More share a picture.
+  plan: line(<><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.4 1.4L7.4 4.8M3.5 12l1.4 1.4 2.5-2.6M3.5 18l1.4 1.4 2.5-2.6"/></>),
+  shed: line(<><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9.2V20h14V9.2"/><path d="M9 20v-6.5h6V20"/></>),
+  cart: line(<><path d="M3 4h2.2l2.3 11h10.4l2-7.6H6.1"/><circle cx="9" cy="19" r="1.4"/><circle cx="16.4" cy="19" r="1.4"/></>),
+  coins: line(<><circle cx="12" cy="12" r="8.6"/><path d="M14.8 9.2c-.5-1-1.5-1.5-2.8-1.5-1.6 0-2.8.8-2.8 2.1 0 3 5.8 1.4 5.8 4.4 0 1.3-1.3 2.1-3 2.1-1.4 0-2.5-.6-3-1.7M12 6.2v11.6"/></>),
+  wrench: line(<path d="M14.6 6.3a4.3 4.3 0 0 0-5.7 5.3L3.6 16.9a1.9 1.9 0 0 0 0 2.7l.8.8a1.9 1.9 0 0 0 2.7 0l5.3-5.3a4.3 4.3 0 0 0 5.3-5.7l-2.7 2.7-2.6-.5-.5-2.6z"/>),
+  sun: line(<><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></>),
+  rain: line(<><path d="M7 14.5a3.6 3.6 0 0 1-.3-7.2 5.2 5.2 0 0 1 10.1 1.1 3.1 3.1 0 0 1 .2 6.1z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/></>),
+  pump: line(<><circle cx="10" cy="13" r="6"/><circle cx="10" cy="13" r="1.6"/><path d="M10 7V4h6M16 13h5M5 20h10"/></>),
+  scale: line(<><path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7 2.5 13a2.7 2.7 0 0 0 5 0zM19 7l-2.5 6a2.7 2.7 0 0 0 5 0z"/></>),
+  shield: line(<path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z"/>),
+  grid: line(<><rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/></>),
+  crystal: line(<><path d="M12 3l7 5v8l-7 5-7-5V8z"/><path d="M5 8l7 4.5L19 8M12 12.5V21"/></>),
+  gate: line(<><path d="M4 21V5M20 21V5M4 8h13.5M4 17h13.5"/><path d="M8.5 8v9M13 8v9M17.5 6v13"/></>),
+  fence: line(<><path d="M5 21V7l2-2.5L9 7v14M15 21V7l2-2.5L19 7v14"/><path d="M2 11h20M2 17h20"/></>),
+  basket: line(<><path d="M4 9h16l-1.8 10a1.5 1.5 0 0 1-1.5 1.2H7.3A1.5 1.5 0 0 1 5.8 19z"/><path d="M8 9a4 4 0 0 1 8 0M9.5 12.5v4.5M14.5 12.5v4.5"/></>),
+  level: line(<><path d="M5 3v18M5 6h3M5 10h3M5 18h3"/><path d="M8 14c1.3-1.2 2.6-1.2 3.9 0s2.6 1.2 3.9 0 2.6-1.2 3.9 0"/></>),
+  send: line(<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>),
+  chevron: line(<path d="M9 5.5 15.5 12 9 18.5"/>),
+  back: line(<path d="M15 5.5 8.5 12l6.5 6.5"/>),
+  stop: line(<><circle cx="12" cy="12" r="8.6"/><path d="M6 6l12 12"/></>),
+  ok: line(<><circle cx="12" cy="12" r="8.6"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></>),
+  down: line(<path d="M12 5v14M6 13l6 6 6-6"/>),
+  up: line(<path d="M12 19V5M6 11l6-6 6 6"/>),
+  keyboard: line(<><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14.2h8"/></>),
+  page: line(<><path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14 3v5h5M9 12.5h7M9 16.5h7"/></>),
 };
 
-// Icon and label for each screen that can sit on the bottom bar.
+// The picture for each screen, on the bottom bar, in More and on Today.
 export const NAV_ICONS = {
-  health: Icon.waves, plan: Icon.tip, history: Icon.record, chat: Icon.chat,
-  shed: Icon.droplet, shop: Icon.check, costs: Icon.calendar, fixer: Icon.tip,
-  schedule: Icon.calendar, setup: Icon.settings, equipment: Icon.equipment, profile: Icon.user,
+  health: Icon.waves, plan: Icon.plan, history: Icon.record, chat: Icon.chat,
+  shed: Icon.shed, shop: Icon.cart, costs: Icon.coins, fixer: Icon.wrench,
+  schedule: Icon.sun, setup: Icon.settings, equipment: Icon.pump, profile: Icon.user,
+};
+
+// The picture for each water reading.
+export const READING_ICONS = {
+  freeChlor: Icon.droplet, pH: Icon.scale, alkalinity: Icon.shield, cyanuricAcid: Icon.sun,
+  calciumHardness: Icon.grid, salt: Icon.crystal, phosphates: Icon.flask, tds: Icon.flask,
+};
+
+// The picture for each check around the pool (src/lib/yardChecks.js).
+export const YARD_ICONS = {
+  gate: Icon.gate, fence_line: Icon.fence, skimmer_basket: Icon.basket, water_level: Icon.level,
 };

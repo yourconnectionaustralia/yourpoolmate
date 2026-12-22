@@ -141,8 +141,9 @@ function mountPoint() {
   const el = document.createElement('div')
   el.id = 'ypm-turnstile'
   // Invisible unless Cloudflare needs a tap; then it appears above everything.
+  // max-content: half-screen centring squashed its 300px box on phones.
   el.style.cssText =
-    'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000;'
+    'position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom, 0px));width:max-content;margin:0 auto;z-index:2147483000;'
   document.body.appendChild(el)
   return el
 }

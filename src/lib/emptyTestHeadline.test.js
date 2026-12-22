@@ -69,7 +69,8 @@ test('a measured zero still uses the scored warning, not the empty-test line', (
 test('the home screen offers a test, not a warning, when nothing is scorable', () => {
   const app = appSource();
   const plan = readFileSync(new URL('./plan.js', import.meta.url), 'utf8');
-  assert.match(app, /if \(!testData \|\| !plan \|\| emptyTestHeadline\(testData, poolProfile\?\.sanitiser\)\) \{/);
+  assert.match(app, /const noTest = !testData \|\| !plan \|\| Boolean\(emptyTestHeadline\(testData, poolProfile\?\.sanitiser\)\);/);
+  assert.match(app, /if \(noTest\) \{/);
   assert.match(app, /Log your first test/);
   // The swim call card leads the home screen once there is a score.
   assert.match(app, /\{plan\.swim\.title\}/);

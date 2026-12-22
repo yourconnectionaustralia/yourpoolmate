@@ -1,5 +1,4 @@
 import { calculateScore } from '../lib/healthScore.js';
-import { displayNameFromUser, homeGreeting } from '../lib/greeting.js';
 
 // ─────────────────────────────────────────────────────────────────
 // CHEMISTRY LOGIC HELPERS
@@ -34,12 +33,6 @@ export function formatRelative(iso) {
   if (diff < 60) return `${Math.round(diff)} min ago`;
   if (diff < 1440) return `${Math.round(diff / 60)} hr ago`;
   return `${Math.round(diff / 1440)} day${Math.round(diff / 1440) > 1 ? 's' : ''} ago`;
-}
-
-// Health Score header. Australia/Melbourne civil time from the device clock.
-// First word of display_name, first_name, or full_name. No name: the phrase alone.
-export function melbourneGreeting(user, date = new Date()) {
-  return homeGreeting(date, displayNameFromUser(user));
 }
 
 export function formatDate(iso) {

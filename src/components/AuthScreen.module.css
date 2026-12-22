@@ -1,22 +1,23 @@
 /* File: src/components/AuthScreen.module.css */
-/* Simple 50/50 split: plain white form column, water-gradient brand panel. */
+/* Simple 50/50 split: plain white form column, solid deep-blue brand panel. */
 
 /* ── 50/50 split ───────────────────────────────────────────
    Left: a plain white column holding the form. Right: the brand panel.
    Below 900px the brand panel hides and the form fills the screen. */
 .split {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100dvh;
   background: var(--white);
+  isolation: isolate;
+  overflow-x: clip;
 }
 
 .formSide {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: max(var(--space-6), env(safe-area-inset-top)) var(--space-4)
-           max(var(--space-6), env(safe-area-inset-bottom));
+  padding: 0 20px max(var(--space-6), env(safe-area-inset-bottom));
 }
 
 .formInner {
@@ -27,7 +28,20 @@
 .brandSide { display: none; }
 
 @media (min-width: 900px) {
-  .split { grid-template-columns: 1fr 1fr; }
+  .split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .formSide { align-items: center; padding: 32px 40px; }
+  .split .formInner { max-width: 460px; }
+
+  /* The other half is already blue here, so the title stands on white. */
+  .split .band { padding: 0; background: none; box-shadow: none; clip-path: none; color: var(--water-deep); }
+  .split .band .formHeading { color: var(--water-deep); }
+  .split .band :is(.backBtn, .bandNote, .stepText) { color: var(--gray-mid); }
+  .split .band .successIcon { color: var(--color-ocean); }
+  .split .band :global(svg [stroke^="url"]) { stroke: var(--color-ocean); }
+  .split .band :global(svg [fill^="url"]) { fill: var(--color-ocean); }
+  .split .band .stepBarSeg { background: var(--color-border-strong); }
+  .split .band .stepBarSegOn { background: var(--water-mid); }
+  .startRing { display: none; }
 
   .brandSide {
     display: flex;
@@ -36,25 +50,12 @@
     position: relative;
     overflow: hidden;
     padding: var(--space-10) var(--space-8);
-    background: var(--grad-water);
+    background: var(--color-ocean);
     color: var(--white);
   }
 
-  /* Two soft circles for depth, nothing busy. */
-  .brandSide::before,
-  .brandSide::after {
-    content: '';
-    position: absolute;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.07);
-    pointer-events: none;
-  }
-  .brandSide::before { width: 520px; height: 520px; right: -180px; top: -160px; }
-  .brandSide::after  { width: 360px; height: 360px; left: -120px; bottom: -140px; }
-
   /* The brand panel carries the selling points on desktop. */
-  .formInner .valueProps,
-  .formInner .trialBadge { display: none; }
+  .formInner .valueProps { display: none; }
 }
 
 .brandInner {
@@ -75,10 +76,10 @@
 
 .brandHeading {
   font-family: var(--font-heading);
-  font-size: clamp(2rem, 3.2vw, 2.75rem);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.5px;
+  font-size: clamp(3rem, 5vw, 4.75rem);
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: -0.035em; word-spacing: 0.06em;
   color: var(--white);
 }
 
@@ -114,7 +115,6 @@
 .brandNote {
   font-weight: 600;
   font-size: 1rem;
-  opacity: 0.9;
 }
 
 /* Every state (start screen and forms) sits flat in the white column. */
@@ -132,35 +132,65 @@
 .hero {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
 }
 
-.logoHalo {
-  display: grid;
-  place-items: center;
-  width: 88px;
-  height: 88px;
-  margin-bottom: var(--space-5);
-  border-radius: 50%;
-  background: var(--water-pale);
-  box-shadow: 0 0 0 8px rgba(234, 246, 250, 0.6);
-}
-
-.brandRow {
+/* The first thing anyone sees: the promise, on the app's blue band. */
+.heroBrand {
   display: flex;
   align-items: center;
-  margin-top: calc(var(--space-1) * -1);
+  gap: 10px;
+  margin: 0 0 56px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
-.heading {
-  font-family: var(--font-heading);
-  font-size: clamp(1.75rem, 7vw, 2.125rem);
+.heroTitle {
+  position: relative;
+  font-size: clamp(2.9rem, 14.5vw, 4rem);
   font-weight: 800;
-  letter-spacing: -0.5px;
-  color: var(--water-deep);
-  margin-bottom: var(--space-2);
-  line-height: var(--lh-heading);
+  line-height: 0.96;
+  letter-spacing: -0.035em; word-spacing: 0.06em;
+}
+
+.heroTitle span { display: block; }
+
+.startBand { padding-bottom: 30px; }
+.startRing {
+  position: absolute;
+  top: 10px;
+  right: -66px;
+  width: 152px;
+  height: 152px;
+  transform: rotate(14deg);
+}
+
+.brandRing { position: absolute; right: -120px; bottom: -120px; width: 380px; height: 380px; transform: rotate(14deg); }
+@media (max-width: 374px) { .startRing { top: -12px; right: -58px; width: 120px; height: 120px; } }
+@media (max-height: 700px) and (max-width: 899px) { .heroBrand { margin-bottom: 26px; } .startBand { padding-bottom: 22px; } .card { gap: 18px; } }
+
+/* ── The blue band that carries the title, the same as inside the app ── */
+.band {
+  position: relative;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 0 24px;
+  background: var(--color-ocean);
+  color: var(--white);
+  box-shadow: 0 0 0 100vmax var(--color-ocean);
+  clip-path: inset(0 -100vmax);
+}
+.band .formHeading { color: var(--white); outline: none; text-wrap: balance; }
+.band .backBtn, .band .stepText, .band .successIcon { color: var(--white); }
+.band .backBtn:hover { color: var(--white); text-decoration: underline; text-underline-offset: 4px; }
+.band .successIcon { justify-content: flex-start; margin: 14px 0 12px; }
+.band :global(svg [stroke^="url"]) { stroke: #fff; }
+.band :global(svg [fill^="url"]) { fill: #fff; }
+.bandTop { display: flex; justify-content: space-between; }
+.bandNote { margin: 10px 0 0; font-size: 1.1rem; font-weight: 600; line-height: 1.4; }
+
+@media (min-width: 900px) {
+  .heroTitle { font-size: clamp(3.6rem, 5.4vw, 5.2rem); }
+  .heroBrand { margin-bottom: 40px; }
+  .formInner.startInner { max-width: 500px; }
 }
 
 .tagline {
@@ -176,14 +206,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 12px;
 }
+
+.propIcon svg { width: 25px; height: 25px; }
 
 .prop {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  font-size: 1rem;
+  gap: 14px;
+  font-size: 1.1rem;
+  font-weight: 600;
   color: var(--gray-dark);
   line-height: 1.35;
 }
@@ -193,35 +226,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-md);
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
   background: var(--water-pale);
   color: var(--color-ocean);
-}
-
-/* ── Trial badge ───────────────────────────────────────────── */
-.trialBadge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-  background: var(--water-pale);
-  border: 1px solid rgba(63, 168, 224, 0.35);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3) var(--space-5);
-}
-
-.trialDays {
-  font-weight: 700;
-  font-size: 1.125rem;
-  color: var(--water-deep);
-}
-
-.trialNote {
-  font-size: var(--text-body-sm);
-  color: var(--gray-mid);
 }
 
 /* ── Actions ───────────────────────────────────────────────── */
@@ -275,15 +284,18 @@
 }
 
 .btnPrimary {
-  background: var(--grad-water);
-  color: var(--white);
-  font-weight: 600;
+  min-height: 60px;
+  background: #FFD166;
+  color: #13262E;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
   border: none;
-  box-shadow: 0 6px 16px rgba(8, 94, 120, 0.28);
+  border-radius: 18px;
 }
 
-.btnPrimary:hover  { filter: brightness(0.94); transform: translateY(-1px); }
-.btnPrimary:active { transform: scale(0.98); box-shadow: 0 3px 8px rgba(8, 94, 120, 0.25); }
+.btnPrimary:hover  { background: #FFDD8C; }
+.btnPrimary:active { transform: scale(0.98); }
 .btnPrimary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
 
 .btnGoogle {
@@ -300,7 +312,7 @@
 .btnSecondary {
   background: transparent;
   color: var(--water-deep);
-  font-weight: 500;
+  font-weight: 700;
   border: 1.5px solid transparent;
 }
 
@@ -326,11 +338,12 @@
 /* ── Form ──────────────────────────────────────────────────── */
 .formHeading {
   font-family: var(--font-heading);
-  font-size: 1.625rem;
+  margin: 0;
+  font-size: clamp(2.3rem, 10.5vw, 3rem);
   font-weight: 800;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.035em; word-spacing: 0.06em;
   color: var(--water-deep);
-  line-height: var(--lh-heading);
+  line-height: 1;
 }
 
 .formSubtext {
@@ -434,9 +447,10 @@
   background: none;
   border: none;
   color: var(--gray-mid);
-  font-size: var(--text-body-sm);
-  min-height: 44px;
-  padding: 0;
+  font: 700 1.0625rem/1 var(--font-ui);
+  min-height: 48px;
+  padding: 0 6px 0 0;
+  gap: 4px;
   cursor: pointer;
   align-self: flex-start;
   display: flex;
@@ -472,10 +486,13 @@
   border: none;
   color: var(--water-mid);
   font-size: 1.0625rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
+  min-width: 48px;
+  min-height: 48px;
   padding: 0;
   text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .successIcon {
@@ -484,17 +501,24 @@
   color: var(--color-ocean);
 }
 
+.backBtn span { display: inline-flex; margin-left: -5px; }
+.backBtn svg { width: 24px; height: 24px; }
+
 /* ── Pool-first sign-up (Dec 2026) ─────────────────────────── */
 .stepCount {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 22px;
   font-size: var(--text-body-sm);
   font-weight: 600;
   color: var(--gray-mid);
 }
 
+.stepText { flex: none; }
+
 .stepBar {
+  flex: 1;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -504,10 +528,10 @@
 .stepBarSeg {
   height: 6px;
   border-radius: 3px;
-  background: var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.36);
 }
 
-.stepBarSegOn { background: var(--water-mid); }
+.stepBarSegOn { background: #FFD166; }
 
 .fieldBlock {
   display: flex;
@@ -521,69 +545,80 @@
   line-height: var(--lh-body);
 }
 
-.chipGrid {
+/* Picture tiles: one tap answers and moves on. */
+.tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 10px;
 }
 
-.chip {
-  min-height: 48px;
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-ui);
-  font-size: 1rem;
-  font-weight: 500;
-  color: var(--gray-dark);
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 116px;
+  padding: 14px 14px 13px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 20px;
   background: var(--white);
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  text-align: center;
-}
-
-.chip:hover { border-color: var(--water-mid); }
-.chip:focus-visible,
-.choiceRow:focus-visible { outline: 2px solid var(--water-mid); outline-offset: 2px; }
-
-.chipOn {
+  font: 700 1.0625rem/1.15 var(--font-ui);
+  letter-spacing: -0.01em;
   color: var(--water-deep);
-  background: var(--water-pale);
-  border-color: var(--water-mid);
-  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+.tile > svg { width: 76px; height: 52px; }
+.tile:hover, .choiceRow:hover { border-color: var(--water-mid); }
+.tile:focus-visible, .choiceRow:focus-visible { outline: 3px solid var(--water-mid); outline-offset: 3px; }
+
+.tile.tileOn, .choiceRow.tileOn { border-color: var(--color-ocean); background: var(--water-pale); box-shadow: inset 0 0 0 1px var(--color-ocean); }
+.tileTick { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: var(--color-ocean); color: var(--white); }
+.tile .tileTick { position: absolute; top: 12px; right: 12px; }
+.tileTick svg { width: 20px; height: 20px; stroke-width: 3; }
+
+/* Litres: the number is the biggest thing on the screen. */
+.litres { display: flex; align-items: baseline; gap: 10px; border-bottom: 3px solid var(--color-ocean); color: var(--gray-mid); font-size: 1.35rem; font-weight: 700; }
+.litres:focus-within { box-shadow: 0 3px 0 0 var(--color-ocean); }
+.litresInput {
+  flex: 1; width: 100%; min-width: 0; min-height: 84px; padding: 6px 0; border: 0; outline: 0; background: none; appearance: textfield; -moz-appearance: textfield;
+  font: 800 clamp(3.2rem, 16vw, 4.2rem)/1.1 var(--font-ui); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; color: var(--water-deep);
+}
+.litresInput::placeholder { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.01em; color: var(--gray-mid); opacity: 1; }
+.litresInput::-webkit-outer-spin-button, .litresInput::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
 .rowStack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .choiceRow {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-height: 56px;
-  padding: var(--space-3) var(--space-4);
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 12px 14px;
   font-family: var(--font-ui);
   text-align: left;
   background: var(--white);
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border: 2px solid var(--color-border-strong);
+  border-radius: 20px;
   cursor: pointer;
 }
-
-.choiceRow:hover { border-color: var(--water-mid); }
-
-.choiceRowOn {
-  background: var(--water-pale);
-  border-color: var(--water-mid);
-}
+.choiceIcon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 15px; background: var(--color-ocean); color: var(--white); }
+.choiceIcon svg { width: 26px; height: 26px; }
+.choiceText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.calc .rowStack { margin-top: 6px; }
 
 .choiceTitle {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  color: var(--gray-dark);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--water-deep);
 }
 
 .choiceHint {
@@ -594,12 +629,12 @@
 .calc { margin-top: var(--space-1); }
 
 .calcSummary {
-  min-height: 44px;
+  min-height: 48px;
   display: flex;
   align-items: center;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--water-deep);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--color-ocean);
   cursor: pointer;
 }
 
@@ -642,3 +677,8 @@
   color: var(--gray-dark);
   line-height: var(--lh-body);
 }
+
+
+/* ── The same questions inside the app (GuestOnboarding) ── */
+.overlay { position: fixed; inset: 0; z-index: 400; overflow: hidden auto; overscroll-behavior: contain; background: var(--white); }
+.overlayInner { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 20px max(32px, env(safe-area-inset-bottom)); }

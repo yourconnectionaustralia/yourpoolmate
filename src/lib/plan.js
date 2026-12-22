@@ -495,23 +495,23 @@ function lsiView(value) {
 // Swim call for a test. Conservative on purpose: grandchildren swim here.
 export function swimVerdict(test, score, season, now = new Date()) {
   if (!test || score == null) {
-    return { tone: 'unknown', title: 'No test yet', detail: 'Clear water can still be short of chlorine. Test before anyone gets in.' };
+    return { tone: 'unknown', why: 'none', title: 'No test yet', detail: 'Clear water can still be short of chlorine. Test before anyone gets in.' };
   }
   const fc = num(test.freeChlor);
   const ph = num(test.pH);
   const ageDays = test.createdAt ? (now.getTime() - new Date(test.createdAt).getTime()) / 864e5 : 0;
   const staleAfter = season === 'Winter' ? 14 : season === 'Autumn' ? 10 : 7;
-  if (fc != null && fc > 5) return { tone: 'wait', title: 'Wait — chlorine is high', detail: 'Keep everyone out until free chlorine is back under 5 ppm.' };
-  if (fc != null && fc < 1) return { tone: 'wait', title: "Don't swim yet", detail: 'Free chlorine is under 1 ppm, so the water is not sanitised.' };
+  if (fc != null && fc > 5) return { tone: 'wait', why: 'chlorine-high', title: 'Wait — chlorine is high', detail: 'Keep everyone out until free chlorine is back under 5 ppm.' };
+  if (fc != null && fc < 1) return { tone: 'wait', why: 'chlorine-low', title: "Don't swim yet", detail: 'Free chlorine is under 1 ppm, so the water is not sanitised.' };
   // Green or cloudy water is a no-swim whatever the numbers say: the readings
   // cannot see algae, a failing filter or a swimmer in trouble on the bottom.
   const murky = murkySwimCall(test.poolLook);
   if (murky) return murky;
-  if (fc == null) return { tone: 'unknown', title: 'Test chlorine before a swim', detail: 'This test has no free chlorine reading, and that is the one that says the water is sanitised.' };
-  if (ph != null && (ph < 7.2 || ph > 7.6)) return { tone: 'wait', title: 'Fix pH before a long swim', detail: 'pH outside 7.2–7.6 stings eyes and skin, and it dulls the chlorine.' };
-  if (score < 60) return { tone: 'wait', title: 'Hold off swimming', detail: 'The Health Score is in the act-now band. Follow the plan, then re-test.' };
-  if (ageDays > staleAfter) return { tone: 'stale', title: 'Test again before swim day', detail: `The last test is ${Math.floor(ageDays)} days old. The numbers may have drifted.` };
-  return { tone: 'good', title: 'Safe to swim on these readings', detail: 'Free chlorine and pH are in range. Re-test if the pool has been busy or it has rained.' };
+  if (fc == null) return { tone: 'unknown', why: 'no-chlorine', title: 'Test chlorine before a swim', detail: 'This test has no free chlorine reading, and that is the one that says the water is sanitised.' };
+  if (ph != null && (ph < 7.2 || ph > 7.6)) return { tone: 'wait', why: 'ph', title: 'Fix pH before a long swim', detail: 'pH outside 7.2–7.6 stings eyes and skin, and it dulls the chlorine.' };
+  if (score < 60) return { tone: 'wait', why: 'score', title: 'Hold off swimming', detail: 'The Health Score is in the act-now band. Follow the plan, then re-test.' };
+  if (ageDays > staleAfter) return { tone: 'stale', why: 'stale', title: 'Test again before swim day', detail: `The last test is ${Math.floor(ageDays)} days old. The numbers may have drifted.` };
+  return { tone: 'good', why: 'good', title: 'Safe to swim on these readings', detail: 'Free chlorine and pH are in range. Re-test if the pool has been busy or it has rained.' };
 }
 
 function headlineFor(score, rows, swim, look = null) {

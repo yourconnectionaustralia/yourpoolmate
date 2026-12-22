@@ -83,6 +83,7 @@ export function murkySwimCall(value) {
   const word = look === 'green' ? 'green' : 'cloudy';
   return {
     tone: 'wait',
+    why: 'look',
     title: `Hold off — the water is ${word}`,
     detail: 'The numbers cannot clear it, and murky water can hide a swimmer in trouble. If you cannot clearly see the bottom of the deep end, keep everyone out. Follow the problem fixer, then test again.',
   };

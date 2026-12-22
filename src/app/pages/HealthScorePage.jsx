@@ -4,73 +4,80 @@ import { emptyTestHeadline } from '../../lib/emptyTestHeadline.js';
 import { goodWaterLine, waterLooksGood } from '../../lib/goodWaterLine.js';
 import { scoreChange } from '../../lib/scoreChange.js';
 import { testPrompt } from '../../lib/testPrompt.js';
-import { STATE_TIME_ZONE, turnoverHours } from '../../lib/plan.js';
-import { LowStock, SWIM_PILL, Shortcuts, SwimCall, ThirtyDays, PumpHours, ToBuy } from '../../components/HomeCards.jsx';
-import { fmtReading, formatRelative, melbourneGreeting } from '../helpers.js';
+import { STATE_TIME_ZONE, rangeFor, turnoverHours } from '../../lib/plan.js';
+import { readingGauge } from '../../lib/readingGauge.js';
+import { mateHeadline } from '../../lib/mateHeadline.js';
+import { displayNameFromUser, greetingPhrase } from '../../lib/greeting.js';
+import { LowStock, NextJob, Shortcuts, ThirtyDays, PumpHours, ToBuy } from '../../components/HomeCards.jsx';
+import { fmtReading, formatRelative } from '../helpers.js';
 import { Icon } from '../icons.jsx';
+import { BigButton } from '../BigButton.jsx';
 import { RainCard, YardChecks } from '../../components/YardCards.jsx';
 import { WeatherCard } from '../weather/WeatherCard.jsx';
 import { heavyRainSince, localDay } from '../../lib/weather.js';
 import { HealthScoreRing } from '../visuals.jsx';
+import { StartList } from '../StartList.jsx';
+import { showsStartList, startSteps } from '../../lib/startList.js';
 import { CollapseButton, useCollapsed } from '../collapse.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // HEALTH SCORE PAGE
 // ─────────────────────────────────────────────────────────────────
 // Melbourne civil time, refreshed each minute so a page left open crosses
-// midday and 6pm without a reload.
-function useHomeGreeting(user) {
+// midday and 6pm without a reload. "Tuesday afternoon".
+function useDayLabel() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);
   }, []);
-  return melbourneGreeting(user, now);
+  const day = new Intl.DateTimeFormat('en-AU', { weekday: 'long', timeZone: 'Australia/Melbourne' }).format(now);
+  return `${day} ${greetingPhrase(now).replace(/^Good /, '')}`;
 }
 
-// One card for the two "I'm stuck" ways out, instead of two separate links.
-function NeedAHand({ onOpenFixer, onOpen }) {
-  const [collapsed, toggle] = useCollapsed('need-a-hand');
+// Green or cloudy water has its own way out, with or without a test.
+function FixerRow({ onOpenFixer }) {
   return (
-    <section className="card hand-card" aria-labelledby="hand-title">
-      <div className="section-head">
-        <h2 id="hand-title">Need a hand?</h2>
-        <CollapseButton collapsed={collapsed} onToggle={toggle} name="Need a hand" controls="hand-body" />
-      </div>
-      {!collapsed && (<div id="hand-body">
-      <button className="hand-row" onClick={onOpenFixer}>
-        <span className="hand-row-title">Water looking off?</span>
-        <span className="hand-row-sub">Green, cloudy, stinging eyes, foam or stains: open the problem fixer.</span>
-      </button>
-      <button className="hand-row" onClick={() => onOpen('chat')}>
-        <span className="hand-row-title">Ask Mate</span>
-        <span className="hand-row-sub">Plain-English answers that know your pool's litres and readings.</span>
-      </button>
-      </div>)}
-    </section>
+    <button type="button" className="icon-row" onClick={onOpenFixer}>
+      <span className="icon-row-icon" aria-hidden="true">{Icon.wrench}</span>
+      <span className="icon-row-text">
+        <span className="icon-row-title">Water looking off?</span>
+        <span className="icon-row-sub">Green, cloudy, stinging eyes, foam or stains</span>
+      </span>
+      <span className="icon-row-go" aria-hidden="true">{Icon.chevron}</span>
+    </button>
   );
 }
 
-const STATE_TAG = { low: 'Low', high: 'High' };
+const PILL_ICON = { good: Icon.ok, wait: Icon.stop };
+
+const STATE_TAG = { low: 'Low', high: 'High', ok: 'Good', none: 'Not tested' };
+const STATE_ICON = { low: Icon.down, high: Icon.up, ok: Icon.check };
 
 // Readings as compact rows. Anything off target is always in view; the
 // readings in range fold into one line the owner can open.
-function Readings({ rows, combined, when }) {
+function Readings({ rows, combined, when, ctx, test }) {
   const [collapsed, toggle] = useCollapsed('readings');
   const off = rows.filter((r) => r.state === 'low' || r.state === 'high');
   const rest = rows.filter((r) => r.state !== 'low' && r.state !== 'high');
   const okNames = rest.filter((r) => r.state === 'ok').map((r) => r.short || r.name);
-  const row = (r) => (
-    <div key={r.key} className="reading-row">
-      <div>
-        <span className="reading-name">{r.name} {fmtReading(r.value, r.unit)}</span>
-        <span className="reading-target">Target {r.target}</span>
+  const row = (r) => {
+    const gauge = readingGauge(r.value, rangeFor(r.key, ctx, test));
+    return (
+      <div key={r.key} className={`reading-row is-${r.state}`}>
+        <span className="reading-name">{r.name}</span>
+        <span className="reading-value">{fmtReading(r.value, r.unit)}</span>
+        {gauge && (
+          <span className="reading-gauge" aria-hidden="true">
+            <span className="reading-gauge-aim" style={{ left: `${gauge.from}%`, right: `${100 - gauge.to}%` }} />
+            <span className="reading-gauge-dot" style={{ left: `${gauge.left}%` }} />
+          </span>
+        )}
+        <span className="reading-target">Aim for {r.target}</span>
+        <span className="reading-state"><span aria-hidden="true">{STATE_ICON[r.state]}</span>{STATE_TAG[r.state]}</span>
       </div>
-      <span className={`tag ${r.state === 'ok' ? 'tag-good' : r.state === 'none' ? 'tag-neutral' : 'tag-warn'}`}>
-        {r.state === 'ok' ? '✓ Good' : r.state === 'none' ? 'Not tested' : STATE_TAG[r.state]}
-      </span>
-    </div>
-  );
+    );
+  };
   return (
     <section className="card readings-card" aria-labelledby="readings-title">
       <div className="readings-head">
@@ -96,11 +103,12 @@ function Readings({ rows, combined, when }) {
 
 export function HealthScorePage({
   testData, poolProfile, events = [], onLogFirst, onLogTest, user, reminderOffer = null, careDue = [], onOpenCare, onOpenFixer,
-  plan, next, doneCount = 0, done = {}, skipped = {}, passed = {}, shopCount = 0, onAdded, onOpen, ctx, tests = [], low = [], pins = [], badges = {},
+  plan, next, doneCount = 0, done = {}, skipped = {}, passed = {}, shopCount = 0, onOpen, ctx, tests = [], low = [], pins = [], badges = {},
   afterTest = null, toBuy = [], retest = null, rain = null, onRain, onClearRain, onYardDone,
-  weather = null, postcode = '',
+  weather = null, postcode = '', equipment = [], startHidden = false, onHideStart, onShowAround,
 }) {
-  const greeting = useHomeGreeting(user);
+  const day = useDayLabel();
+  const name = displayNameFromUser(user);
   const lastTest = testData?.createdAt;
   const poolLabel = poolProfile
     ? `${poolProfile.name} · ${(poolProfile.volumeL ?? (poolProfile.volumeKl || 0) * 1000).toLocaleString('en-AU')} L`
@@ -121,29 +129,29 @@ export function HealthScorePage({
   // No test at all, or a saved test with no readings in it (a stored 0 that is
   // not bad water). Either way there is nothing to score, so no warning:
   // just offer the test.
-  if (!testData || !plan || emptyTestHeadline(testData, poolProfile?.sanitiser)) {
+  const noTest = !testData || !plan || Boolean(emptyTestHeadline(testData, poolProfile?.sanitiser));
+  const steps = startSteps({ pool: poolProfile, hasTest: !noTest, plan, events, equipment });
+  const startList = showsStartList({ joined: user?.created_at, hidden: startHidden, steps }) && (
+    <StartList steps={steps} onOpen={onOpen} onShowAround={onShowAround} onHide={onHideStart} />
+  );
+
+  if (noTest) {
     return (
-      <div>
-        <div className="home-head">
-          <p className="home-greeting">{greeting}</p>
-          <h1 className="page-title">Let's check the water</h1>
-        </div>
-        <div className="card">
-          <div className="empty-state">
-            <div className="empty-state-icon">{Icon.flask}</div>
-            <div className="empty-state-title">No test logged yet</div>
-            <div className="empty-state-body">
-              Clear water can still be short of chlorine. A two-minute test gives you the score, the swim call and a plan in grams and millilitres for your pool.
-            </div>
-            <button className="btn btn-primary" onClick={onLogTest || onLogFirst}>Log your first test</button>
-          </div>
-        </div>
+      <div className="home">
+        <header className="home-hero" data-tour="hero">
+          <p className="home-day">{day}</p>
+          <h1 className="hero-title">{mateHeadline({ name, fresh: Boolean(startList) }).title}</h1>
+          <p className="hero-next">Clear water can still be short of chlorine. A two-minute test tells you if it's right to swim, and what to add.</p>
+        </header>
+        <BigButton icon={Icon.testTube} title="Log your first test" note="By photo, by voice or typed in" onClick={onLogTest || onLogFirst} />
+        {startList && <p className="start-tip">No test strips? Take a bottle of pool water to a pool shop, then photograph the printout.</p>}
+        {startList}
         <ToBuy items={toBuy} onOpen={onOpen} />
         <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
         {weatherCard}
         {yard}
         {/* Green or cloudy before the first test? The fixer works without one. */}
-        <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
+        <FixerRow onOpenFixer={onOpenFixer} />
         {pumpCard}
       </div>
     );
@@ -161,15 +169,51 @@ export function HealthScorePage({
   // Did the last round of dosing pay off? Compared with the test before.
   const change = scoreChange(tests);
 
-  return (
-    <div>
-      {/* Small greeting, then straight to the answer: can we swim? */}
-      <div className="home-head">
-        <p className="home-greeting">{greeting}</p>
-        <h1 className="visually-hidden">Today: swim call and Health Score</h1>
-        {poolLabel && <p className="home-pool">Tested {formatRelative(lastTest)} · {poolLabel}</p>}
-      </div>
+  const allIn = !next && doneCount > 0 && Object.keys(skipped).length === 0;
+  const say = mateHeadline({ plan, test: testData, name, allIn });
 
+  return (
+    <div className="home">
+      {/* What a mate would say, then the swim call in its own solid label. The
+          call is never left to the friendly line: it always shows in full. */}
+      <section className={`card swim-hero swim-hero-${tone}`} data-held={rain ? '' : undefined} data-tour="hero" aria-labelledby="swim-title">
+        <header className="home-hero">
+          <p className="home-day">{day}</p>
+          <h1 className="hero-title">{say.title}</h1>
+          <p className="hero-next">{say.next}</p>
+          <p id="swim-title" className={`swim-pill swim-pill-${tone}`}><span aria-hidden="true">{PILL_ICON[tone] ?? Icon.testTube}</span>{plan.swim.title}</p>
+        </header>
+        <NextJob
+          plan={plan}
+          next={next}
+          doneCount={doneCount}
+          done={done}
+          skipped={skipped}
+          passed={passed}
+          shopCount={shopCount}
+          onOpenPlan={() => onOpen('plan')}
+          onOpenShop={() => onOpen('shop')}
+          onLogTest={onLogTest || onLogFirst}
+        />
+        <div className="swim-hero-top">
+          <HealthScoreRing score={score} size={104} />
+          <div className="swim-hero-text">
+            <p className="swim-detail">{plan.swim.detail}</p>
+            {change && !rain && (
+              <p className={`score-change score-change-${change.tone}`}>
+                {change.tone !== 'same' && <span aria-hidden="true">{change.tone === 'up' ? Icon.up : Icon.down}</span>}
+                {change.text}
+              </p>
+            )}
+          </div>
+        </div>
+        {poolLabel && (
+          <p className="home-pool">
+            Tested {formatRelative(lastTest)} · {poolLabel}
+            {!showQuietLine && !retest && !rain && prompt?.kind === 'upcoming' ? ` · ${prompt.text}` : ''}
+          </p>
+        )}
+        {showQuietLine && <p className="score-quiet">{goodWaterLine(lastTest)}</p>}
       {retest && !rain && (
         <div className="callout callout-info test-prompt" role="status">
           <span className="callout-icon" style={{ color: 'var(--blue)', display: 'inline-flex' }}>{Icon.info}</span>
@@ -209,42 +253,13 @@ export function HealthScorePage({
         </div>
       )}
 
-      {/* The swim call card. The verdict leads, the score ring sits beside it
-          in the same status colour, and the next dose is one tap below, all in
-          the first screen on a phone. Real weather has its own card below
-          (src/app/weather); monthly averages are not shown. */}
-      <section className={`card swim-hero swim-hero-${tone}`} data-held={rain ? '' : undefined} data-tour="hero" aria-labelledby="swim-title">
-        <div className="swim-hero-top">
-          <HealthScoreRing score={score} size={104} />
-          <div className="swim-hero-text">
-            <span className={`swim-pill swim-pill-${tone}`}>{SWIM_PILL[tone] ?? 'Test first'}</span>
-            <h2 id="swim-title" className="swim-title">{plan.swim.title}</h2>
-            <p className="swim-detail">{plan.swim.detail}</p>
-          </div>
-        </div>
-        {change && !rain && (
-          <p className={`score-change score-change-${change.tone}`}>
-            {change.tone !== 'same' && <span aria-hidden="true">{change.tone === 'up' ? '▲' : '▼'} </span>}
-            {change.text}
-          </p>
-        )}
-        {showQuietLine && <p className="score-quiet">{goodWaterLine(lastTest)}</p>}
-        {!showQuietLine && !retest && !rain && prompt?.kind === 'upcoming' && <p className="score-next-test">{prompt.text}</p>}
-        <SwimCall
-          plan={plan}
-          next={next}
-          doneCount={doneCount}
-          done={done}
-          skipped={skipped}
-          passed={passed}
-          shopCount={shopCount}
-          onAdded={onAdded}
-          onOpenPlan={() => onOpen('plan')}
-          onOpenShop={() => onOpen('shop')}
-          onLogTest={onLogTest || onLogFirst}
-          showHeader={false}
-        />
       </section>
+
+      {startList}
+
+      <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
+
+      <Readings ctx={ctx} test={testData} rows={plan.rows} combined={plan.combined} when={formatRelative(lastTest)} />
 
       <RainCard
         rain={rain}
@@ -276,16 +291,12 @@ export function HealthScorePage({
 
       {reminderOffer}
 
-      <Readings rows={plan.rows} combined={plan.combined} when={formatRelative(lastTest)} />
-
       {yard}
-
-      <Shortcuts pins={pins} onOpen={onOpen} badges={badges} />
 
       <ThirtyDays tests={tests} events={events} onOpen={onOpen} />
       {pumpCard}
 
-      <NeedAHand onOpenFixer={onOpenFixer} onOpen={onOpen} />
+      <FixerRow onOpenFixer={onOpenFixer} />
 
       <InstallGuide />
     </div>

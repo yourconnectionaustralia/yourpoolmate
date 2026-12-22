@@ -52,7 +52,7 @@ export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests =
           <div className="paywall-record">
             <div><b>{tests.length}</b><span>{tests.length === 1 ? 'test' : 'tests'}</span></div>
             <div><b>{weeks} {weeks === 1 ? 'wk' : 'wks'}</b><span>of history</span></div>
-            <div><b>{lastScore ?? '—'}</b><span>last score</span></div>
+            <div><b>{lastScore ?? 'None'}</b><span>last score</span></div>
           </div>
         )}
 

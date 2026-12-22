@@ -1,7 +1,7 @@
 // File: src/components/AppSkeleton.jsx
 //
 // What a signed-in member sees while their pool data loads: the app's own
-// layout (top bar, side menu, Health Score card, bottom bar) drawn in grey,
+// layout (top bar, side menu, the water, the score, bottom bar) with grey shapes,
 // then replaced in place by the real thing. Replaces the old full-screen
 // spinner for this stage.
 //
@@ -53,24 +53,24 @@ export function AppSkeleton() {
         </aside>
 
         <main className="main-content" aria-hidden="true">
-          <div className={styles.pageHead}>
-            <Skeleton width={150} height={24} />
-            <Skeleton width={200} height={28} />
-            <Skeleton width={240} height={12} />
-          </div>
-
-          {/* Same card as the live Health Score hero, so it is the same height */}
-          <div className="card score-hero-card">
-            <Skeleton width={240} height={240} ring stroke={18} />
-            <Skeleton width="72%" height={22} />
-            <div className={styles.tags}>
-              {Array.from({ length: 5 }, (_, i) => (
-                <Skeleton key={i} width={64} height={34} radius="var(--radius-full)" />
-              ))}
+          {/* The water strip shows at once, so the screen never flashes empty.
+              The status label and the call arrive with the data. */}
+          <div className="home">
+            <div className="home-hero">
+              <p className="home-greeting">{'\u00A0'}</p>
+              <div className={styles.title}>
+                <Skeleton width="62%" height="0.72em" radius="14px" />
+                <Skeleton width="78%" height="0.72em" radius="14px" />
+              </div>
             </div>
-            <div className={styles.heroAction}>
-              <Skeleton height={48} radius="var(--radius-sm)" />
+            <div className="swim-hero-top">
+              <Skeleton width={104} height={104} ring stroke={10} />
+              <div className={styles.cardBody}>
+                <Skeleton height={18} width="90%" />
+                <Skeleton height={18} width="60%" />
+              </div>
             </div>
+            <div className={styles.dose}><Skeleton height={300} radius="28px" /></div>
           </div>
 
           <div className={styles.stack}>

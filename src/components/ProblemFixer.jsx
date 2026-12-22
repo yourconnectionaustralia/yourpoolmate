@@ -1,7 +1,8 @@
 // Problem fixer: pick what is wrong, get plain steps. No chemical amounts here:
 // the dose plan in Test water and the product label give those.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Icon } from '../app/icons.jsx';
 import {
   FIXER_NOT_SURE, GUIDES, SAFETY_BEFORE, SAFETY_EMERGENCY, SAFETY_SEE_BOTTOM, guideByKey,
 } from '../lib/problemFixer.js';
@@ -34,7 +35,7 @@ function Guide({ guide, onBack, onTestWater, onNote }) {
 
   return (
     <div>
-      <button className="btn btn-ghost btn-sm fixer-back" onClick={onBack}>Back to all problems</button>
+      <button className="btn btn-ghost btn-sm fixer-back" onClick={onBack}><span aria-hidden="true">{Icon.back}</span>Back to all problems</button>
       <h1 className="page-title">{guide.title}</h1>
       <p className="fixer-why">{guide.why}</p>
 
@@ -72,9 +73,11 @@ function Guide({ guide, onBack, onTestWater, onNote }) {
   );
 }
 
-export default function ProblemFixer({ onTestWater, onNote, initialKey = null }) {
+export default function ProblemFixer({ onTestWater, onNote, onTopic, initialKey = null }) {
   const [key, setKey] = useState(initialKey);
   const guide = guideByKey(key);
+  // The Ask Mate ring offers a question about the guide that is open.
+  useEffect(() => { onTopic?.(guide?.title ?? ''); }, [guide, onTopic]);
 
   if (guide) {
     return <Guide guide={guide} onBack={() => setKey(null)} onTestWater={onTestWater} onNote={onNote} />;
@@ -88,8 +91,11 @@ export default function ProblemFixer({ onTestWater, onNote, initialKey = null })
         {GUIDES.map((g) => (
           <li key={g.key}>
             <button className="fixer-card" onClick={() => setKey(g.key)}>
-              <span className="fixer-card-title">{g.title}</span>
-              <span className="fixer-card-sub">{g.summary}</span>
+              <span className="icon-row-text">
+                <span className="fixer-card-title">{g.title}</span>
+                <span className="fixer-card-sub">{g.summary}</span>
+              </span>
+              <span className="icon-row-go" aria-hidden="true">{Icon.chevron}</span>
             </button>
           </li>
         ))}

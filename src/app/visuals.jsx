@@ -31,7 +31,7 @@ export function HealthScoreRing({ score, size = 88, showLabel = false }) {
         <span className="score-number score-number-lg" style={{ fontSize: Math.round(size * (String(score).length >= 3 ? 0.3 : 0.36)), color: SCORE_TEXT[status.tone] }}>{score}</span>
         {showLabel
           ? <span className="score-word" style={{ fontSize: Math.max(12, Math.round(size * 0.12)), color: SCORE_TEXT[status.tone] }}>{status.label}</span>
-          : <span className="score-of" style={{ fontSize: Math.max(12, Math.round(size * 0.11)), marginTop: Math.round(size * 0.02) }}>/ 100</span>}
+          : <span className="score-of" style={{ fontSize: Math.max(14, Math.round(size * 0.11)), marginTop: Math.round(size * 0.02) }}>/ 100</span>}
       </div>
     </div>
   );

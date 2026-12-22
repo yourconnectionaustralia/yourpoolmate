@@ -1,5 +1,5 @@
 import { SEASONAL_TIPS_LABEL } from '../data/season.js';
-import { Icon } from '../icons.jsx';
+import { Icon, NAV_ICONS } from '../icons.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // SIDEBAR
@@ -8,21 +8,21 @@ export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHe
   return (
     <aside className="sidebar">
       <div className="sidebar-section">
-        <div className="sidebar-section-label">Today</div>
+        <div className="sidebar-section-label">Water</div>
         <div
           className={`sidebar-item ${activeView === 'health' ? 'active' : ''}`}
           onClick={() => onNav('health')}
           data-tour="health"
         >
           <span className="sidebar-icon">{Icon.waves}</span>
-          Health Score
+          Today
         </div>
         <div
           className={`sidebar-item ${activeView === 'plan' ? 'active' : ''}`}
           onClick={() => onNav('plan')}
           data-tour="plan"
         >
-          <span className="sidebar-icon">{Icon.tip}</span>
+          <span className="sidebar-icon">{NAV_ICONS.plan}</span>
           Plan
           {pendingActions > 0 && (
             <span className="sidebar-badge">{pendingActions} to do</span>
@@ -33,7 +33,7 @@ export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHe
           onClick={() => onNav('tests')}
           data-tour="tests"
         >
-          <span className="sidebar-icon">{Icon.flask}</span>
+          <span className="sidebar-icon">{Icon.testTube}</span>
           Water Tests
         </div>
         <div
@@ -41,14 +41,14 @@ export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHe
           onClick={() => onNav('history')}
           data-tour="history"
         >
-          <span className="sidebar-icon">{Icon.droplet}</span>
+          <span className="sidebar-icon">{NAV_ICONS.history}</span>
           Chemistry log
         </div>
         <div
           className={`sidebar-item ${activeView === 'fixer' ? 'active' : ''}`}
           onClick={() => onNav('fixer')}
         >
-          <span className="sidebar-icon">{Icon.tip}</span>
+          <span className="sidebar-icon">{NAV_ICONS.fixer}</span>
           Problem fixer
         </div>
         <div
@@ -75,21 +75,21 @@ export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHe
           onClick={() => onNav('equipment')}
           data-tour="equipment"
         >
-          <span className="sidebar-icon">{Icon.equipment}</span>
+          <span className="sidebar-icon">{NAV_ICONS.equipment}</span>
           Equipment
         </div>
         <div
           className={`sidebar-item ${activeView === 'shed' ? 'active' : ''}`}
           onClick={() => onNav('shed')}
         >
-          <span className="sidebar-icon">{Icon.droplet}</span>
+          <span className="sidebar-icon">{NAV_ICONS.shed}</span>
           My Shed
         </div>
         <div
           className={`sidebar-item ${activeView === 'shop' ? 'active' : ''}`}
           onClick={() => onNav('shop')}
         >
-          <span className="sidebar-icon">{Icon.check}</span>
+          <span className="sidebar-icon">{NAV_ICONS.shop}</span>
           Shopping list
           {shopCount > 0 && <span className="sidebar-badge">{shopCount}</span>}
         </div>
@@ -97,14 +97,14 @@ export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHe
           className={`sidebar-item ${activeView === 'costs' ? 'active' : ''}`}
           onClick={() => onNav('costs')}
         >
-          <span className="sidebar-icon">{Icon.calendar}</span>
+          <span className="sidebar-icon">{NAV_ICONS.costs}</span>
           Costs
         </div>
         <div
           className={`sidebar-item ${activeView === 'schedule' ? 'active' : ''}`}
           onClick={() => onNav('schedule')}
         >
-          <span className="sidebar-icon">{Icon.calendar}</span>
+          <span className="sidebar-icon">{NAV_ICONS.schedule}</span>
           {SEASONAL_TIPS_LABEL}
         </div>
       </div>
