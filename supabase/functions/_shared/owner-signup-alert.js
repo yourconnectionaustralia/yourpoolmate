@@ -13,6 +13,7 @@
 // so node:test can run it.
 
 import { FROM_ADDRESS } from "./lifecycle-rules.js"
+import { describeSource } from "./signup-source.js"
 
 export const OWNER_ALERT_DEFAULT_EMAIL = "hello@yourpoolmate.com.au"
 export const OWNER_ALERT_FLAG = "owner_alerted_at"
@@ -73,6 +74,7 @@ export function ownerAlertPayload(user, to) {
       `Email: ${email}`,
       `Joined: ${formatJoined(user.created_at)} (Melbourne time)`,
       `Signed up with: ${signUpMethod(user)}`,
+      `Came from: ${describeSource(user.user_metadata?.signup_source)}`,
     ].join("\n"),
   }
 }

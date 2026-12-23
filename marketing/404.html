@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<!-- Cloudflare Pages shows this, with a proper "not found" (404) answer, for any
+     address that has no page. Without it, every wrong address showed the homepage
+     as if it were a real page. Links start with / because it can appear anywhere. -->
+<head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-ETWSG20K0R"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-ETWSG20K0R');
+  </script>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Page not found | Your Pool Mate</title>
+  <meta name="description" content="That page isn't here. Find our pool guides, free calculators and the Your Pool Mate app." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#085E78" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400..900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css" />
+  <style>
+    .lost { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+    .lost h2 { font-size: 28px; font-weight: 800; line-height: 1.12; letter-spacing: -.02em; color: var(--depth); margin-bottom: 8px; }
+    .lost ul { list-style: none; }
+    .lost li { border-top: 1px solid var(--line); }
+    .lost li a { display: flex; align-items: center; min-height: 64px; padding: 12px 0; font-size: 20px; font-weight: 700; text-underline-offset: 4px; }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-nav" id="site-nav">
+  <div class="inner">
+    <a class="brand" href="/"><span class="brand-mark"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.6" stroke="white" stroke-width="1.4"/><path d="M2.45 9 Q 5.2 7.7 8 9 T 13.55 9 A 5.6 5.6 0 0 1 2.45 9 Z" fill="white"/></svg></span>Your Pool Mate</a>
+    <a class="btn btn-sun" href="https://app.yourpoolmate.com.au">Start free</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="band">
+  <div class="inner">
+    <h1>That page isn't here</h1>
+    <p class="lede">It may have moved, or the link has a typo. Here are some good places to start.</p>
+  </div>
+</section>
+
+<section class="lost" aria-labelledby="lost-h">
+  <h2 id="lost-h">Try one of these</h2>
+  <ul>
+    <li><a href="/guides/green-pool-how-to-fix/">Fix a green pool</a></li>
+    <li><a href="/guides/cloudy-pool-water-causes-fixes/">Clear up cloudy water</a></li>
+    <li><a href="/tools/chlorine-dose-calculator/">Work out how much chlorine to add</a></li>
+    <li><a href="/tools/pool-volume-calculator/">Work out your pool's litres</a></li>
+    <li><a href="/guides/">See all the pool guides</a></li>
+    <li><a href="/">Go to the homepage</a></li>
+  </ul>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="inner">
+    <a class="brand" href="/"><span class="brand-mark"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.6" stroke="white" stroke-width="1.4"/><path d="M2.45 9 Q 5.2 7.7 8 9 T 13.55 9 A 5.6 5.6 0 0 1 2.45 9 Z" fill="white"/></svg></span>Your Pool Mate</a>
+    <span>© 2026 Your Pool Mate · Australian owned</span>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/guides/">Pool guides</a>
+      <a href="/tools/pool-volume-calculator/">Pool volume</a>
+      <a href="/tools/chlorine-dose-calculator/">Chlorine dose</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="mailto:hello@yourpoolmate.com.au">Contact</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  // Nav turns white once the header band scrolls away.
+  (() => {
+    const nav = document.getElementById('site-nav');
+    const onScroll = () => nav.classList.toggle('solid', window.scrollY > 40);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>
+<script src="/site-analytics.js" defer></script>
+</body>
+</html>

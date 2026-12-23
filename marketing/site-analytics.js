@@ -8,6 +8,10 @@
 // config in each page's <head> (GA4 enhanced measurement).
 //
 // No personal data: only a fixed area name and the page path.
+//
+// It also adds where the visitor came from (Google, a Facebook post...) to
+// links into the app, so a sign-up can be traced to the post or guide that
+// earned it. See /tools/lib/signupSource.js.
 
 (() => {
   const APP = 'https://app.yourpoolmate.com.au';
@@ -18,6 +22,30 @@
     if (!box) return 'page';
     return box.dataset.ctaArea || box.id || (box.className && String(box.className).split(' ')[0]) || box.tagName.toLowerCase();
   }
+
+  // First visit wins, kept for 30 days on this browser. If any of this fails,
+  // the links still work: the app just doesn't learn the source.
+  let tagLink = null;
+  import('/tools/lib/signupSource.js').then((m) => {
+    let storage = null;
+    try { storage = window.localStorage; } catch { /* blocked */ }
+    const visit = m.sourceFromVisit({
+      search: window.location.search,
+      referrer: document.referrer,
+      page: window.location.pathname,
+    });
+    const source = m.rememberSource(visit, storage) || visit || { source: 'website' };
+    tagLink = (a) => { a.href = m.addSourceToLink(a.href, source); };
+  }).catch(() => {});
+
+  // Added as the link is used, because the dose check rewrites its own link.
+  const tagOnUse = (event) => {
+    const a = event.target.closest?.(`a[href^="${APP}"]`);
+    if (a && tagLink) tagLink(a);
+  };
+  document.addEventListener('click', tagOnUse, true);
+  document.addEventListener('auxclick', tagOnUse, true);
+  document.addEventListener('contextmenu', tagOnUse, true);
 
   document.addEventListener('click', (event) => {
     const el = event.target.closest(`a[href^="${APP}"], .js-start, [data-cta]`);
