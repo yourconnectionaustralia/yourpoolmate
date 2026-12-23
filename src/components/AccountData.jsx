@@ -19,7 +19,7 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export default function AccountData({ email, isPremium, plan, loadMyData, deleteAccount }) {
+export default function AccountData({ email, isPremium, plan, loadMyData, deleteAccount, trialEnded = false }) {
   const [busy, setBusy] = useState('');       // '' | 'download' | 'delete' | 'billing'
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
@@ -75,7 +75,7 @@ export default function AccountData({ email, isPremium, plan, loadMyData, delete
       <h2 className="reminder-title">Your data</h2>
       <p className="record-export-body">
         Your water tests, pool details, equipment and events belong to you. Download a copy any time.
-        For a record to hand to a builder or equipment maker, use the PDF on the Chemistry page.
+        {!trialEnded && ' For a record to hand to a builder or equipment maker, use the PDF on the Chemistry page.'}
       </p>
       <div className="record-export-actions">
         <button className="btn btn-ghost btn-sm" onClick={download} disabled={busy !== ''}>

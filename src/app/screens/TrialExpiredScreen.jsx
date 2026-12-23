@@ -20,7 +20,7 @@ function weeksOfHistory(tests) {
   return Math.max(1, Math.round(span / (7 * 86400000)));
 }
 
-export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests = [], lastScore = null }) {
+export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests = [], lastScore = null, accountData = null }) {
   const copy = offerCopy(pricing);
   const weeks = weeksOfHistory(tests);
   const kind = copy.founding ? 'Founding member' : 'Membership';
@@ -77,6 +77,15 @@ export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests =
         </div>
         <p className="paywall-foot">{copy.footnote}</p>
         <p className="paywall-foot">Prices in AUD. Secure payment with Stripe.</p>
+
+        {/* The offer says you can take your data and go. That has to hold after
+            the trial too, when Profile is out of reach. */}
+        {accountData && (
+          <details className="paywall-data">
+            <summary>Not for you? Download or delete your data</summary>
+            {accountData}
+          </details>
+        )}
 
         <button type="button" className="btn btn-ghost paywall-signout" onClick={onSignOut}>
           Sign out

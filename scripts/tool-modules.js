@@ -13,4 +13,6 @@ export const TOOL_MODULES = [
   'healthScore.js',
   'poolLook.js',
   'poolState.js',
+  // Where a visitor came from, read by site-analytics.js on every page.
+  'signupSource.js',
 ];

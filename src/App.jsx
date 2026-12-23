@@ -272,15 +272,16 @@ export default function App() {
   // Welcome and first-test emails go out as soon as they are due, not at the
   // next scheduled sweep. New members only; the server decides what is owed.
   const hasTests = testHistory.length > 0;
+  // Waits for the sign-in check, which may still be saving how they found us.
   useEffect(() => {
-    if (!user?.id) return undefined;
+    if (!user?.id || loading) return undefined;
     const joined = new Date(user.created_at).getTime();
     if (!Number.isFinite(joined) || Date.now() - joined > 32 * 24 * 60 * 60 * 1000) return undefined;
     db.nudgeMemberEmails();
     // The first-test follow-up waits 15 minutes by design; ask again just after.
     const timer = hasTests ? setTimeout(() => db.nudgeMemberEmails(), 16 * 60 * 1000) : null;
     return () => { if (timer) clearTimeout(timer); };
-  }, [user?.id, hasTests]);
+  }, [user?.id, hasTests, loading]);
 
   // Server-authoritative price for the paywall and profile CTA.
   // Failure leaves the button price-neutral; create_session still works.
@@ -841,6 +842,15 @@ export default function App() {
         onSignOut={signOut}
         tests={dataReady ? testHistory : []}
         lastScore={dataReady && testData ? scoreFor(testData, poolProfile?.sanitiser, saltRange, poolProfile?.surface, poolProfile?.hasCover) : null}
+        accountData={(
+          <AccountData
+            email={user?.email}
+            isPremium={false}
+            loadMyData={() => db.loadMyData(user.id)}
+            deleteAccount={db.deleteMyAccount}
+            trialEnded
+          />
+        )}
       />
     );
   }

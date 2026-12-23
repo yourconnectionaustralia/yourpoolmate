@@ -607,8 +607,10 @@ export async function loadMyData(userId) {
     supabase.from('shop_items').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
   ]);
   for (const r of [shed, shop]) if (r.error && !isMissingSchema(r.error)) throw r.error;
+  const { data: auth } = await supabase.auth.getSession();
   return {
     profile,
+    signup_source: auth?.session?.user?.user_metadata?.signup_source || null,
     pool: pool.data,
     tests: tests.data || [],
     equipment: equipment.data || [],

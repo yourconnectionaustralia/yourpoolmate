@@ -4,8 +4,14 @@ import { supabase } from '../lib/supabase'
 import { getCaptchaToken, primeCaptcha } from '../lib/captcha.js'
 import { shouldSyncName } from '../lib/authName.js'
 import { cleanPoolAnswers, hasPoolAnswers } from '../lib/pendingPool.js'
+import { loadSource, needsSourceStamp } from '../lib/signupSource.js'
 
 const AuthContext = createContext(null)
+
+// Where this visitor came from, if this browser knows (src/lib/signupSource.js).
+function savedSource() {
+  try { return loadSource(window.localStorage) } catch { return null }
+}
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
@@ -150,6 +156,13 @@ export function AuthProvider({ children }) {
           .eq('id', user.id)
         if (nameError) console.warn('Saving the sign-up name failed:', nameError)
       }
+
+      // Google sign-ups can't carry the source with them, so add it now.
+      const source = needsSourceStamp(user) ? savedSource() : null
+      if (source) {
+        const { error: sourceError } = await supabase.auth.updateUser({ data: { signup_source: source } })
+        if (sourceError) console.warn('Saving the sign-up source failed:', sourceError)
+      }
     } catch (err) {
       console.error('Error checking user status:', err)
       if (!quiet) setHasPoolProfile(null)
@@ -173,6 +186,7 @@ export function AuthProvider({ children }) {
     const captchaToken = await getCaptchaToken()
     const firstName = (names.firstName ?? '').trim()
     const lastName = (names.lastName ?? '').trim()
+    const source = savedSource()
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -192,7 +206,9 @@ export function AuthProvider({ children }) {
           full_name: [firstName, lastName].filter(Boolean).join(' '),
           // Pool-first sign-up answers, so they reach the account even when
           // the confirm link opens in another browser (src/lib/pendingPool.js).
-          ...(hasPoolAnswers(pool) ? { signup_pool: cleanPoolAnswers(pool) } : {})
+          ...(hasPoolAnswers(pool) ? { signup_pool: cleanPoolAnswers(pool) } : {}),
+          // How they found us, for the owner's sign-up and Monday emails.
+          ...(source ? { signup_source: source } : {})
         }
       }
     })

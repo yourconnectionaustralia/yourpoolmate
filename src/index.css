@@ -2071,6 +2071,9 @@ img, svg { display: block; max-width: 100%; }
 .paywall-price-note { margin: 0 0 14px; font-size: 15px; color: var(--cc-mid); }
 .paywall-checking { display: flex; margin: 6px 0 14px; }
 .paywall-foot { margin: 8px 0 0; font-size: 15px; color: var(--cc-mid); text-align: center; }
+.paywall-data { margin-top: 20px; }
+.paywall-data > summary { display: flex; align-items: center; justify-content: center; min-height: 48px; font-size: 16px; font-weight: 700; color: var(--cc-ocean); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; list-style: none; }
+.paywall-data > summary::-webkit-details-marker { display: none; }
 .paywall-signout { display: block; margin: 16px auto 0; min-height: 44px; }
 
 /* Layout settings in Profile */

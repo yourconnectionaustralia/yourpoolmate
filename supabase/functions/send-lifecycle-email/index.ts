@@ -10,6 +10,8 @@
 //   POST { "action": "sweep" }
 //   POST { "action": "send", "template": "L1", "user_id": "<uuid>" }
 //   POST { "action": "recurring_sweep" }   weekly test reminder + monthly pool report
+//                                          + the owner's Monday report, when due
+//   POST { "action": "weekly_report" }     owner's report now (manual secret only)
 //   POST { "action": "member_sweep" }      signed-in member's JWT, not the secret: their own
 //                                          welcome (L1) / first-test (L3) now, not at the next timer
 //   GET/POST ?u=<signed token>             one-click unsubscribe, no bearer secret
@@ -29,6 +31,7 @@ import { isTemplateKey } from "../_shared/lifecycle-rules.js"
 import { deliverLifecycleEmail, sweepLifecycleEmails, sweepMemberEmails } from "../_shared/lifecycle-email.ts"
 import { handleUnsubscribe, recurringSweep } from "../_shared/recurring-email.ts"
 import { sendOwnerSignupAlert } from "../_shared/owner-signup-alert.js"
+import { sendOwnerWeeklyReport } from "../_shared/owner-weekly-report.js"
 
 const JSON_HEADERS = { "Content-Type": "application/json" }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -75,6 +78,16 @@ async function isDatabaseTimer(token: string): Promise<boolean> {
   const { data, error } = await db.rpc("lifecycle_sweep_token_ok", { p_token: token })
   if (error) console.error("sweep token check failed:", error.message)
   return !error && data === true
+}
+
+// deno-lint-ignore no-explicit-any
+function ownerReport(db: any, force = false): Promise<string> {
+  return sendOwnerWeeklyReport({
+    db,
+    force,
+    resendKey: Deno.env.get("RESEND_API_KEY") ?? "",
+    ownerEmail: Deno.env.get("OWNER_ALERT_EMAIL") ?? "",
+  })
 }
 
 async function handleMemberSweep(req: Request, jwt: string): Promise<Response> {
@@ -178,8 +191,17 @@ serve(withCors(async (req: Request) => {
 
     if (body.action === "recurring_sweep") {
       const result = await recurringSweep(db)
+      // After members' mail. Only does anything in the 7 am hour on a Monday
+      // (Melbourne), and never throws.
+      await ownerReport(db)
       const status = result.code === "SWEEP_FAILED" ? 500 : 200
       return json(result, status)
+    }
+
+    // The database timer's token can't reach this: see the fromTimer check above.
+    if (body.action === "weekly_report") {
+      const status = await ownerReport(db, true)
+      return json({ status }, status === "failed" ? 500 : 200)
     }
 
     if (body.action === "send") {
