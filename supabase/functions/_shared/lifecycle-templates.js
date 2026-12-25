@@ -358,10 +358,15 @@ ${plainSignoff(closing)}${plainFooter(false)}`
   return { preview, text, html }
 }
 
-function renderL3(name) {
-  const preview = "Two parts of Your Pool Mate worth knowing about: Ask Mate and My Shed."
+// membersOnly: this account's trial leaves out the members-only features
+// (paid-features.js), so the email must not send them to a locked screen.
+function renderL3(name, membersOnly) {
+  const preview = membersOnly
+    ? "Two parts of Your Pool Mate worth knowing about: My Shed and Ask Mate."
+    : "Two parts of Your Pool Mate worth knowing about: Ask Mate and My Shed."
   const intro = "Your first water test is saved, so you've already seen your Health Score. Here are two other parts of Your Pool Mate that are worth a look."
-  const askMate = "Ask any pool question in plain English, like why the water's gone cloudy, or how long after adding chlorine you can swim. Ask Mate knows your pool's size and your latest readings, so the answer fits your pool."
+  const askMate = "Ask any pool question in plain English, like why the water's gone cloudy, or how long after adding chlorine you can swim. Ask Mate knows your pool's size and your latest readings, so the answer fits your pool." + (membersOnly ? " It comes with membership." : "")
+  const cta = membersOnly ? "Open My Shed" : "Try Ask Mate"
   const shed = "Add the chemicals you've already got on hand. Your plan uses them first, tells you when there's no need to buy more, and adds anything you're short of to your shopping list."
   const closing = "Questions? Hit reply. It comes straight to me."
   const text = `Hi ${name},
@@ -374,7 +379,7 @@ ${askMate}
 MY SHED
 ${shed}
 
-Try Ask Mate: ${APP_URL}
+${cta}: ${APP_URL}
 
 ${plainSignoff(closing)}${plainFooter(false)}`
   const html = shell(SUBJECTS.L3, preview, `
@@ -382,13 +387,13 @@ ${plainSignoff(closing)}${plainFooter(false)}`
           ${para(intro)}
           ${callout("Ask Mate", askMate)}
           ${callout("My Shed", shed, { dark: true })}
-          ${button(APP_URL, "Try Ask Mate")}
+          ${button(APP_URL, cta)}
           ${signoff(closing)}
   `, TRIAL_FOOTER, { hero: { eyebrow: "First test done", h1: ["Good start. ", "Here's what's next.", ""] } })
   return { preview, text, html }
 }
 
-function renderL4(name, founding, testCount) {
+function renderL4(name, founding, testCount, membersOnly) {
   const count = testsLabel(testCount)
   const preview = count && testCount > 0
     ? `Halfway through your trial, with ${count} in your record.`
@@ -396,7 +401,7 @@ function renderL4(name, founding, testCount) {
   const intro = count && testCount > 0
     ? `You're halfway through your 30-day trial, and you've added ${count} so far. Each one is dated and kept, and that record is doing a second job too.`
     : "You're about halfway through your 30-day trial. If you've been adding tests, your history is starting to show a pattern, and it's doing a second job too."
-  const warranty = "Many pool builder warranties, and plenty of pump, filter and chlorinator makers, can ask for water chemistry records before they honour a claim. Every test in Your Pool Mate is saved with its date, and you can download the full record as a PDF or spreadsheet from Chemistry in the app."
+  const warranty = "Many pool builder warranties, and plenty of pump, filter and chlorinator makers, can ask for water chemistry records before they honour a claim. Every test in Your Pool Mate is saved with its date, and " + (membersOnly ? "members can download the full record as a PDF or spreadsheet from Chemistry in the app." : "you can download the full record as a PDF or spreadsheet from Chemistry in the app.")
   const nudge = testCount === 0
     ? "You haven't added a test yet. Your first one takes about a minute, and it starts the record."
     : count
@@ -562,10 +567,10 @@ export function renderTemplate(template, input = {}) {
       body = renderL2(name)
       break
     case "L3":
-      body = renderL3(name)
+      body = renderL3(name, input.membersOnly === true)
       break
     case "L4":
-      body = renderL4(name, founding, input.testCount)
+      body = renderL4(name, founding, input.testCount, input.membersOnly === true)
       break
     case "L5":
       body = renderL5(name, founding, input.trialEndsAt, input.testCount)

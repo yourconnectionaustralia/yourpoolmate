@@ -77,7 +77,7 @@ function deriveEquipmentEvents(equipment) {
 // ─────────────────────────────────────────────────────────────────
 // CHEMISTRY LOG PAGE  (trend graph + events + history table)
 // ─────────────────────────────────────────────────────────────────
-export function ChemistryLogPage({ history, events = [], equipment = [], poolProfile, saltRange, onAddEvent, onDeleteEvent, onEditTest, onAddPastTest, onViewPrintout, owner, getPhotoUrl }) {
+export function ChemistryLogPage({ history, events = [], equipment = [], poolProfile, saltRange, onAddEvent, onDeleteEvent, onEditTest, onAddPastTest, onViewPrintout, owner, getPhotoUrl, exportLock = null }) {
   const today = new Date().toISOString().slice(0, 10);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ type: 'green_treatment', title: '', date: today, notes: '' });
@@ -229,6 +229,7 @@ export function ChemistryLogPage({ history, events = [], equipment = [], poolPro
         )}
       </div>
 
+      {exportLock ?? (<>
       <RecordExport
         owner={owner}
         pool={poolProfile}
@@ -246,6 +247,7 @@ export function ChemistryLogPage({ history, events = [], equipment = [], poolPro
         events={events}
         scoreFn={(t) => scoreFor(t, poolProfile?.sanitiser, saltRange, poolProfile?.surface, poolProfile?.hasCover)}
       />
+      </>)}
 
       {/* All tests: each can be edited or deleted from here */}
       <div className="card-section">

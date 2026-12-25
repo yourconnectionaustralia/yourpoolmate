@@ -1,10 +1,11 @@
+import { MemberTag } from '../MemberLock.jsx';
 import { SEASONAL_TIPS_LABEL } from '../data/season.js';
 import { Icon, NAV_ICONS } from '../icons.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // SIDEBAR
 // ─────────────────────────────────────────────────────────────────
-export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHelp, onFeedback, feedbackNoteCount = 0 }) {
+export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHelp, onFeedback, feedbackNoteCount = 0, locked = false }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-section">
@@ -57,6 +58,7 @@ export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHe
         >
           <span className="sidebar-icon">{Icon.chat}</span>
           Ask Mate
+          {locked && <MemberTag />}
         </div>
       </div>
 
@@ -99,6 +101,7 @@ export function Sidebar({ activeView, onNav, pendingActions, shopCount = 0, onHe
         >
           <span className="sidebar-icon">{NAV_ICONS.costs}</span>
           Costs
+          {locked && <MemberTag />}
         </div>
         <div
           className={`sidebar-item ${activeView === 'schedule' ? 'active' : ''}`}

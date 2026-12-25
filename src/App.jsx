@@ -44,6 +44,8 @@ import { VolumeGateModal } from './app/overlays/VolumeGateModal.jsx';
 import { HealthScorePage } from './app/pages/HealthScorePage.jsx';
 import { WaterTestsPage, readDoseIds, writeDoseIds } from './app/pages/WaterTestsPage.jsx';
 import { TrialExpiredScreen } from './app/screens/TrialExpiredScreen.jsx';
+import { canUseMemberFeatures } from './lib/paidFeatures.js';
+import { MemberLock } from './app/MemberLock.jsx';
 import { LogoMark } from './app/visuals.jsx';
 import { ScreenBoundary } from './app/lazy/ScreenBoundary.jsx';
 import {
@@ -73,6 +75,9 @@ export default function App() {
   const [suggestedVolumeL, setSuggestedVolumeL] = useState(null); // pool size printed on a scanned printout
   const [trialDaysLeft, setTrialDaysLeft] = useState(null);
   const [isPremium, setIsPremium] = useState(false);
+  // Members-only features stay open until the account has really been read, so
+  // a dropped connection never locks a paying member. The server checks anyway.
+  const [locked, setLocked] = useState(false);
   const [plan, setPlan] = useState(null); // 'founding_lifetime' | 'annual' | null
   // A failed cloud save must never look like a saved record — the history is
   // the warranty record. Holds { message, retry } while a save needs attention.
@@ -196,6 +201,7 @@ export default function App() {
       setStartHidden(profile?.app_prefs?.start === 'hidden');
       if (profile) {
         setIsPremium(!!profile.is_premium);
+        setLocked(!canUseMemberFeatures({ isPremium: profile.is_premium, trialEndsAt: profile.trial_ends_at, createdAt: user?.created_at }));
         setPlan(profile.plan ?? null);
         if (profile.trial_ends_at) {
           const days = Math.ceil((new Date(profile.trial_ends_at) - Date.now()) / 86400000);
@@ -890,6 +896,7 @@ export default function App() {
           onHelp={() => setShowHelp(true)}
           onFeedback={openFeedback}
           feedbackNoteCount={feedbackNoteCount}
+          locked={locked}
         />
 
         <main className="main-content">
@@ -949,6 +956,7 @@ export default function App() {
               onOpenPlan={() => openView('plan')}
               rows={dosePlan?.rows ?? []}
               rain={rain}
+              locked={locked}
               onOpenSetup={() => openView('setup')}
             />
           )}
@@ -976,7 +984,7 @@ export default function App() {
             />
           )}
           {CHEM_VIEWS.includes(activeView) && (
-            <ChemTabs activeView={activeView} onNav={openView} shopCount={shopCount} />
+            <ChemTabs activeView={activeView} onNav={openView} shopCount={shopCount} locked={locked} />
           )}
           {activeView === 'shed' && (
             <ShedPage
@@ -1002,7 +1010,8 @@ export default function App() {
               onAddShed={addShedItems}
             />
           )}
-          {activeView === 'costs' && (
+          {activeView === 'costs' && locked && <MemberLock page feature="costs" pricing={pricing} />}
+          {activeView === 'costs' && !locked && (
             <CostsPage
               events={events}
               hasTests={testHistory.length > 0}
@@ -1025,10 +1034,11 @@ export default function App() {
               onViewPrintout={setPhotoViewer}
               owner={memberDetails}
               getPhotoUrl={db.printoutUrl}
+              exportLock={locked ? <MemberLock feature="export" pricing={pricing} /> : null}
             />
           )}
           {activeView === 'setup' && (
-            <SetupPage key={dataReady ? 'ready' : 'loading'} poolProfile={poolProfile} onSave={handleSavePool} />
+            <SetupPage key={dataReady ? 'ready' : 'loading'} poolProfile={poolProfile} onSave={handleSavePool} locked={locked} pricing={pricing} />
           )}
           {activeView === 'equipment' && (
             <EquipmentPage
@@ -1045,7 +1055,12 @@ export default function App() {
           {activeView === 'fixer' && (
             <ProblemFixer onTestWater={goLogTest} onNote={handleAddFixerNote} onTopic={setFixerTopic} />
           )}
-          {activeView === 'chat' && (
+          {activeView === 'chat' && locked && (
+            <MemberLock page feature="chat" pricing={pricing}>
+              <button type="button" className="link-btn" onClick={() => openView('fixer')}>Water gone wrong? Use the Problem fixer</button>
+            </MemberLock>
+          )}
+          {activeView === 'chat' && !locked && (
             <AskMate
               userId={user.id}
               initialDraft={askDraft}
@@ -1094,6 +1109,7 @@ export default function App() {
                     </span>
                     <div className="callout-body">
                       You're on a <strong>30-day free trial</strong> with {trialDaysLeft ?? '—'} days remaining.
+                      {locked && ' Ask Mate, Costs, your water record as a PDF or link, and the chlorinator connection come with membership.'}
                       {' '}
                       {membershipCopy.known
                         ? membershipCopy.profileDetail
@@ -1204,6 +1220,7 @@ export default function App() {
               : homeQuestion({ tone: dosePlan?.swim.tone ?? 'unknown', rain, next })}
           onSmall={handleMateSmall}
           onAsk={openAsk}
+          locked={locked}
           onMove={goMateSettings}
         />
       )}
@@ -1220,6 +1237,7 @@ export default function App() {
           shopCount={shopCount}
           pendingActions={pendingActions}
           nav={navBar}
+          locked={locked}
           onSignOut={signOut}
         />
       )}
