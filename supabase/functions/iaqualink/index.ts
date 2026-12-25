@@ -37,6 +37,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
+import { canUseMemberFeatures } from "../_shared/paid-features.js"
 import { parseDeviceList, parseExoShadow, parseIaquaHome } from "../_shared/iaqualink-parse.js"
 
 const JSON_HEADERS = { "Content-Type": "application/json" }
@@ -275,15 +276,14 @@ serve(withCors(async (req: Request) => {
       return jsonResponse({ connection: { connected: false, status: "none" } })
     }
 
-    // 2. Members and live trials only
+    // 2. Members only (and early trials, see _shared/paid-features.js)
     const prof = await admin.from("user_profiles").select("is_premium, trial_ends_at").eq("id", user.id).maybeSingle()
     if (prof.error) {
       console.error("iaqualink profile lookup:", prof.error.message)
       return fail("Internal error", "SERVER_ERROR", 500)
     }
-    const trialOpen = prof.data?.trial_ends_at && new Date(prof.data.trial_ends_at).getTime() > Date.now()
-    if (!prof.data?.is_premium && !trialOpen) {
-      return fail("Your free trial has ended. Become a member to keep using your chlorinator connection.", "NOT_ENTITLED", 403)
+    if (!canUseMemberFeatures({ isPremium: prof.data?.is_premium, trialEndsAt: prof.data?.trial_ends_at, createdAt: user.created_at })) {
+      return fail("The chlorinator connection comes with membership.", "NOT_ENTITLED", 403)
     }
 
     const key = await tokenKey()

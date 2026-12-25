@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
+import { MemberTag } from './MemberLock.jsx';
 import { RING_SPOTS } from '../lib/mateRing.js';
 
 export const Ring = ({ className = 'mate-ring' }) => (
@@ -16,7 +17,7 @@ const COMMON = 'How long after adding chlorine can we swim?';
 // Ask Mate as a floating pool ring. Tap it for a question that fits the screen.
 // Picking one opens Ask Mate with it typed in: nothing is sent, because each
 // chat counts towards the monthly allowance.
-export function MateRing({ spot, named, small, question, onSmall, onAsk, onMove }) {
+export function MateRing({ spot, named, small, question, onSmall, onAsk, onMove, locked = false }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const ring = useRef(null);
@@ -41,6 +42,7 @@ export function MateRing({ spot, named, small, question, onSmall, onAsk, onMove 
           <div className="mate-head">
             <Ring />
             <strong>Ask Mate</strong>
+            {locked && <MemberTag />}
             <button type="button" className="mate-text" onClick={() => { setOpen(false); ring.current?.focus(); }}>Close</button>
           </div>
           {[question, COMMON].map((q) => (

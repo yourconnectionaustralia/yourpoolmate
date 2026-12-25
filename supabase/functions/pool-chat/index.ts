@@ -14,8 +14,8 @@
 //   - CHAT_QUESTIONS_PER_SESSION questions per chat (default 10)
 //   - A failed answer is given back: its chat slot and question are removed again.
 //
-// Who: members, and owners whose free trial is still running. Guests (anonymous
-// sign-ins) are not let in: they cost nothing to create.
+// Who: members, and early accounts still on the "every feature" trial (see
+// _shared/paid-features.js). Guests (anonymous sign-ins) are not let in: they cost nothing to create.
 //
 // Secrets: ANTHROPIC_API_KEY (shared with ocr-water-test). Optional CHAT_MODEL
 // is tried first, then DEFAULT_MODELS (Haiku: quick and cheap for chat).
@@ -23,6 +23,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { withCors } from "../_shared/cors.js"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
+import { canUseMemberFeatures } from "../_shared/paid-features.js"
 import { isBillingError } from "../_shared/ocr-readings.js"
 import {
   SYSTEM_PROMPT,
@@ -128,7 +129,7 @@ serve(withCors(async (req: Request) => {
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)
 
-    // ── 2. Members and live trials only ──────────────────────
+    // ── 2. Members only (and early trials) ──────────────────
     const prof = await admin.from("user_profiles")
       .select("is_premium, trial_ends_at")
       .eq("id", user.id)
@@ -137,8 +138,7 @@ serve(withCors(async (req: Request) => {
       console.error("pool-chat profile lookup failed:", prof.error.message)
       return jsonResponse({ error: "Internal error", code: "SERVER_ERROR" }, 500)
     }
-    const trialOpen = prof.data?.trial_ends_at && new Date(prof.data.trial_ends_at).getTime() > Date.now()
-    if (!prof.data?.is_premium && !trialOpen) {
+    if (!canUseMemberFeatures({ isPremium: prof.data?.is_premium, trialEndsAt: prof.data?.trial_ends_at, createdAt: user.created_at })) {
       return jsonResponse({ error: "Ask Mate comes with membership.", code: "NOT_ENTITLED" }, 403)
     }
 

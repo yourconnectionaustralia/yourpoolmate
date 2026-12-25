@@ -10,7 +10,7 @@ import { IaquaLinkConnect } from '../iaqualink/IaquaLinkConnect.jsx';
 // ─────────────────────────────────────────────────────────────────
 // SETUP PAGE
 // ─────────────────────────────────────────────────────────────────
-export function SetupPage({ poolProfile, onSave }) {
+export function SetupPage({ poolProfile, onSave, locked = false, pricing = null }) {
   const [form, setForm] = useState(() => ({
     name: 'Backyard pool',
     type: 'In-ground',
@@ -334,7 +334,7 @@ export function SetupPage({ poolProfile, onSave }) {
       </div>
 
       {/* iAquaLink beta: Zodiac salt chlorinators only. */}
-      {saltPool && <IaquaLinkConnect />}
+      {saltPool && <IaquaLinkConnect locked={locked} pricing={pricing} />}
 
       <div className="callout callout-info" style={{ marginTop: 16 }}>
         <span className="callout-icon" style={{ color: 'var(--blue)', display: 'inline-flex' }}>

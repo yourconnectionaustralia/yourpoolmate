@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { syncedAgo } from '../../lib/chlorinatorReading.js';
 import { WaveMark } from '../visuals.jsx';
 import { PasswordInput } from '../PasswordInput.jsx';
+import { MemberLock } from '../MemberLock.jsx';
 import { useIaquaLink } from './useIaquaLink.js';
 
 function Heading() {
@@ -20,7 +21,7 @@ function Heading() {
   );
 }
 
-export function IaquaLinkConnect() {
+export function IaquaLinkConnect({ locked = false, pricing = null }) {
   const iaq = useIaquaLink();
   const [showForm, setShowForm] = useState(false);
   const [email, setEmail] = useState('');
@@ -39,6 +40,10 @@ export function IaquaLinkConnect() {
       </div>
     );
   }
+
+  // Locked and nothing connected: show what it does. A login already saved keeps
+  // its card below, so it can always be disconnected.
+  if (locked && c.status === 'none') return <MemberLock feature="chlorinator" pricing={pricing} />;
 
   const submit = async (e) => {
     e.preventDefault();

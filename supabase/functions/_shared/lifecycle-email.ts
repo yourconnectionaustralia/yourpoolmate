@@ -8,6 +8,7 @@
 // A skipped row is terminal for the sweep, so opening the allowlist later
 // does not backfill people who were already considered.
 
+import { hasFullTrial } from "./paid-features.js"
 import {
   MAX_SENDS_PER_SWEEP,
   idempotencyKey,
@@ -238,6 +239,7 @@ export async function deliverLifecycleEmail(
       receiptUrl: l6.receiptUrl ?? null,
       trialEndsAt: profile?.trial_ends_at ?? null,
       testCount: opts.testCount ?? null,
+      membersOnly: !hasFullTrial(user.created_at),
     })
 
     if (!email.includes("@")) {

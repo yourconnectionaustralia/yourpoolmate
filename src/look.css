@@ -419,3 +419,17 @@ button.start-row:hover .start-name { text-decoration: underline; text-underline-
 .start-note { display: block; margin-top: 2px; font-size: 16px; line-height: 1.35; color: var(--cc-mid); }
 .start-foot { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 4px -8px 0; border-top: 1px solid #CFE3EA; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Members-only features, as a free trial sees them ── */
+.member-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: var(--cc-depth); white-space: nowrap; }
+.member-tag svg { width: 15px; height: 15px; flex: none; }
+.sidebar-item .member-tag { margin-left: auto; }
+.mobile-drawer-tile .member-tag { position: absolute; top: 16px; right: 12px; }
+.member-lock p { margin: 12px 0; font-size: 17px; line-height: 1.5; color: var(--cc-ink); }
+.member-lock ul { margin: 0 0 12px; padding: 0; list-style: none; }
+.member-lock li { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 17px; line-height: 1.4; }
+.member-lock li svg { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--cc-ocean); }
+.member-lock .member-lock-price { font-weight: 700; }
+.member-lock .link-btn { min-height: 48px; margin-top: 8px; }
+.chem-tab .chem-lock { display: inline-flex; }
+.chem-tab .chem-lock svg { width: 14px; height: 14px; }

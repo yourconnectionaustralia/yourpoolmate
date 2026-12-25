@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { SEASONAL_TIPS_LABEL } from '../data/season.js';
 import { Icon, NAV_ICONS } from '../icons.jsx';
+import { MemberTag } from '../MemberLock.jsx';
 
 // ─────────────────────────────────────────────────────────────────
 // MOBILE MORE DRAWER (slide-up sheet)
@@ -8,7 +9,7 @@ import { Icon, NAV_ICONS } from '../icons.jsx';
 // A frosted sheet of picture tiles (Dec 2026): scan the pictures, tap one. The
 // frosting stays pale enough that every word keeps its contrast over any page.
 // No pin stars: the bar and Today's shortcuts are chosen in Profile → Layout.
-export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedback, feedbackNoteCount = 0, shopCount = 0, pendingActions = 0, nav = [], onSignOut }) {
+export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedback, feedbackNoteCount = 0, shopCount = 0, pendingActions = 0, nav = [], onSignOut, locked = false }) {
   const sheetRef = useRef(null);
   const grabRef = useRef(null);
 
@@ -85,7 +86,7 @@ export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedbac
     { view: 'health',    label: 'Today' },
     { view: 'plan',      label: 'Plan', badge: pendingActions },
     { view: 'history',   label: 'History' },
-    { view: 'chat',      label: 'Ask Mate' },
+    { view: 'chat',      label: 'Ask Mate', members: locked },
     { view: 'fixer',     label: 'Problem fixer' },
     // One place with three tabs: My Shed, Shopping list, Costs.
     { view: shopCount > 0 ? 'shop' : 'shed', icon: NAV_ICONS.shed, label: 'Chemicals', badge: shopCount, also: ['shed', 'shop', 'costs'] },
@@ -107,6 +108,7 @@ export function MobileMoreDrawer({ activeView, onNav, onClose, onHelp, onFeedbac
       >
         <span className="mobile-drawer-icon" aria-hidden="true">{item.icon ?? NAV_ICONS[item.view]}</span>
         <span>{item.label}</span>
+        {item.members && <MemberTag />}
         {item.badge > 0 && <span className="mobile-drawer-badge" aria-label={`${item.badge} waiting`}>{item.badge}</span>}
       </button>
     );

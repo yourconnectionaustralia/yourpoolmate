@@ -29,7 +29,7 @@ export function writeDoseIds(testKey, ids) {
   } catch { /* non-fatal */ }
 }
 
-export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [], onOpenSetup, rain = null }) {
+export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, onSpeakTest, poolProfile, saltRange, autoOpenForm, onAutoOpened, stepsLeft = 0, onOpenPlan, rows = [], onOpenSetup, rain = null, locked = false }) {
   const [showForm, setShowForm] = useState(false);
   const EMPTY_FORM = {
     freeChlor: '', totalChlor: '', pH: '', alkalinity: '', cyanuricAcid: '', calciumHardness: '',
@@ -207,7 +207,7 @@ export function WaterTestsPage({ testData, onLogTest, onScanTest, onScanStrip, o
       {/* iAquaLink beta: shows only when the owner has connected a chlorinator.
           It sits under the ways in, so the strip reader stays the first choice;
           "Use in my test" opens the typed form below with pH (and salt) filled. */}
-      <ChlorinatorReadingCard onUse={applyChlorinatorReading} onOpenSetup={onOpenSetup} />
+      {!locked && <ChlorinatorReadingCard onUse={applyChlorinatorReading} onOpenSetup={onOpenSetup} />}
 
       {/* Log form */}
       {showForm && (
