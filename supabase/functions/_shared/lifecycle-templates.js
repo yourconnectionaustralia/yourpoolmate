@@ -565,7 +565,7 @@ ${plainSignoff(closing)}${plainFooter(false)}`
 
 // The steps must match the how-to video and the guide. iPhone steps checked on a real
 // iPhone (iOS 27.0.1, Dec 2026). Other versions: Apple's iPhone User Guide, iOS 26 and 27.
-// The app's own steps (src/lib/installGuide.js) still use the iOS 26 wording.
+// The app's own steps (IOS_STEPS in src/lib/installGuide.js) name the same buttons; a test checks.
 function renderL13(name) {
   const preview = "It opens in one tap, like any other app. No app store needed."
   const intro = "Here's a handy one. You can put Your Pool Mate on your phone's home screen, so it opens in one tap and you won't lose it in your browser. There's nothing to download from an app store."

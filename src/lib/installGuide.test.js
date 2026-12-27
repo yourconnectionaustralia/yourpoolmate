@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ANDROID_STEPS, IOS_STEPS, countVisit, installPlatform, shouldShowInstallGuide } from './installGuide.js';
+import { renderTemplate } from '../../supabase/functions/_shared/lifecycle-templates.js';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const IPHONE_26 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
@@ -52,15 +53,28 @@ test('already installed beats everything', () => {
 });
 
 test('the steps say where to tap on the phones they are for', () => {
-  assert.equal(IOS_STEPS.length, 3);
-  assert.match(IOS_STEPS[0], /Share/);
-  assert.match(IOS_STEPS[0], /More/); // newer iPhones keep Share inside the More button
+  // In the order they come up on iOS 27.
+  const order = [/menu button/, /"Share"/, /"View More"/, /"Add to Home Screen"/, /"Open as Web App"/, /Pool Mate icon/];
+  assert.equal(IOS_STEPS.length, order.length);
+  order.forEach((words, i) => assert.match(IOS_STEPS[i], words));
+  assert.match(IOS_STEPS[0], /three dots/); // iOS 26
+  assert.match(IOS_STEPS[0], /already see the Share button/); // older iPhones
   assert.doesNotMatch(IOS_STEPS[0], /bottom of the screen/);
-  assert.match(IOS_STEPS[1], /Add to Home Screen/);
   assert.equal(ANDROID_STEPS.length, 3);
   assert.match(ANDROID_STEPS[1], /Add to home screen/);
   assert.match(ANDROID_STEPS[1], /Install/);
   assert.doesNotMatch(ANDROID_STEPS[0], /top right/);
+});
+
+test('the app and the home screen email name the same iPhone buttons, in the same order', () => {
+  const email = renderTemplate('L13', { firstName: 'Sam' }).text;
+  const buttons = ['menu button', 'Tap Share', 'View More', 'tap Add to Home Screen', 'Open as Web App', 'blue Pool Mate icon'];
+  const app = IOS_STEPS.join(' ').replace(/"/g, '');
+  for (const text of [email, app]) {
+    const at = buttons.map((b) => text.indexOf(b));
+    assert.ok(at.every((n) => n >= 0), `missing: ${buttons.filter((_, i) => at[i] < 0)}`);
+    assert.deepEqual(at, [...at].sort((x, y) => x - y));
+  }
 });
 
 const NOW = new Date('2026-10-10T02:00:00Z');
