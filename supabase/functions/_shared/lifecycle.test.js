@@ -100,8 +100,6 @@ test("every template stays inside the style rules", () => {
       assert.equal(blob.includes("\u2014"), false, key)
       assert.equal(blob.includes("\u2013"), false, key)
       assert.equal(/\blog\b/i.test(blob), false, `${key} log`)
-      assert.equal(/photo/i.test(blob), false, `${key} photo`)
-      assert.equal(/\bscan\b/i.test(blob), false, `${key} scan`)
       assert.equal(blob.includes("{{"), false, key)
       assert.match(rendered.html, /lang="en-AU"/)
       assert.match(rendered.text, /Hi James,/)
@@ -124,6 +122,36 @@ test("founding copy follows the recipient flag", () => {
   // L7 goes to people who may share it after the 300 founding places are gone,
   // so it makes no price promise to the friend.
   assert.equal(renderTemplate("L7", { firstName: "James", foundingMember: true }).text.includes("$79"), false)
+})
+
+test("no email says a founding place is held: places go to the first 300 to pay", () => {
+  for (const key of ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]) {
+    const e = renderTemplate(key, { firstName: "James", foundingMember: true, plan: "founding_lifetime", testCount: 3 })
+    assert.doesNotMatch(`${e.preview}\n${e.text}\n${e.html}`, /held for|to sign up|you're one of them|as one of the first/i, key)
+  }
+  for (const key of ["L4", "L5"]) {
+    assert.match(renderTemplate(key, { foundingMember: true }).text, /first 300 members to pay/, key)
+  }
+})
+
+test("the emails match the app: photo tests, History, leaving with your data", () => {
+  assert.match(renderTemplate("L1", {}).text, /photo of your test strip or pool shop printout/)
+  assert.match(renderTemplate("L1", {}).text, /No card needed and no commitment.*download your data and delete your account/)
+  assert.match(renderTemplate("L2", {}).text, /take a photo and the numbers fill themselves in/)
+  for (const key of ["L1", "L2"]) assert.match(renderTemplate(key, {}).text, /You check every reading before it's saved/, key)
+  assert.match(renderTemplate("L4", {}).text, /from History in the app/)
+  assert.match(renderTemplate("L5", {}).text, /still download your data or delete your account/)
+  assert.match(renderTemplate("L5", { membersOnly: true }).text, /Joining also opens Ask Mate/)
+  assert.doesNotMatch(renderTemplate("L5", {}).text, /Joining also opens/)
+  assert.match(renderTemplate("L7", {}).text, /yourpoolmate\.com\.au\/\?utm_source=email&utm_campaign=referral/)
+})
+
+test("the emails wear the current look: Inter Tight, flat colour, no capsule labels", () => {
+  for (const key of ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]) {
+    const { html } = renderTemplate(key, { foundingMember: true, plan: "annual" })
+    assert.match(html, /Inter Tight/, key)
+    assert.doesNotMatch(html, /Albert|gradient|999px/, key)
+  }
 })
 
 test("L6 omits the receipt line when there is no https url", () => {
