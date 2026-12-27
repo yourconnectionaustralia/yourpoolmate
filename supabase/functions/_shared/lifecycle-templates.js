@@ -1,9 +1,12 @@
-// L1–L7 subjects and bodies. Design matches the Oct 2026 marketing refresh:
-// deep-teal hero with a sun-yellow accent, sun buttons, abyss panel for the
-// warranty message. No images (the hero is text only).
-// House rules: hyphens only (no en/em dashes), "test" rather than "log",
-// no photo-scan claims. Enforced by assertOutboundStyle and the tests.
-// Founding copy renders only when foundingMember is true (signup rank, not a client flag).
+// L1–L7 subjects and bodies. Design matches the Dec 2026 look (docs/DESIGN_SPEC.md):
+// Inter Tight, a flat ocean band with a yellow key phrase, yellow buttons, a
+// depth panel for the warranty message, no capsule labels. No images.
+// House rules: hyphens only (no en/em dashes), "test" rather than "log".
+// Enforced by assertOutboundStyle and the tests. Photos can be mentioned: the
+// app reads strips and printouts, and the owner checks each reading (Dec 2026).
+// Founding copy renders only when foundingMember is true (set at signup while places
+// are open, not a client flag). Places are counted on PAYMENT (founding.js), so copy
+// must never say one is held for somebody who hasn't paid.
 
 import { FROM_ADDRESS, REPLY_TO } from "./lifecycle-rules.js"
 
@@ -13,22 +16,20 @@ export const APP_URL = "https://app.yourpoolmate.com.au"
 // Opens straight on the water test form once signed in. Used by every "add a test" button.
 export const TEST_URL = `${APP_URL}/?test=1`
 const SITE_URL = "https://yourpoolmate.com.au"
+// Tagged so the owner's emails can show which sign-ups came from a member's referral.
+const REFERRAL_URL = `${SITE_URL}/?utm_source=email&utm_campaign=referral`
 const HELLO = "hello@yourpoolmate.com.au"
 
 // Brand tokens (marketing site :root)
-const FONT = "'Albert Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif"
+export const FONT = "'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif"
 const INK = "#13262E"
-const MID = "#4E6671"
+export const MID = "#4E6671"
 const DEPTH = "#063B4C"
-const DEEP = "#085E78"
 const OCEAN = "#0B7799"
 const SUN = "#FFD166"
-const ABYSS = "#042A36"
 const MIST = "#EAF6FA"
 const BG = "#F4F8FA"
 const LINE = "#DCE9EE"
-const PILL = "#0A6F8E"
-const HERO_GRAD = `linear-gradient(160deg,${OCEAN} 0%,${DEEP} 45%,${DEPTH} 100%)`
 
 const SUBJECTS = {
   L1: "Welcome - your first step takes about 2 minutes",
@@ -101,8 +102,6 @@ function assertOutboundStyle(template, blob) {
     throw new Error(`lifecycle ${template} contains a dash that is not a hyphen`)
   }
   if (/\blog\b/i.test(blob)) throw new Error(`lifecycle ${template} uses "log"`)
-  if (/photo/i.test(blob)) throw new Error(`lifecycle ${template} mentions a photo`)
-  if (/\bscan\b/i.test(blob)) throw new Error(`lifecycle ${template} mentions a scan`)
   if (blob.includes("{{")) throw new Error(`lifecycle ${template} has an unreplaced field`)
 }
 
@@ -121,7 +120,7 @@ export function button(href, label) {
             <td style="padding:10px 0 22px;">
               <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr>
                 <td bgcolor="${SUN}" style="background:${SUN};border-radius:12px;">
-                  <a href="${esc(href)}" style="display:inline-block;padding:16px 28px;font-family:${FONT};font-size:17px;line-height:22px;font-weight:700;color:${ABYSS};text-decoration:none;border-radius:12px;">${esc(label)} &rarr;</a>
+                  <a href="${esc(href)}" style="display:inline-block;padding:16px 28px;font-family:${FONT};font-size:17px;line-height:22px;font-weight:700;color:${DEPTH};text-decoration:none;border-radius:12px;">${esc(label)} &rarr;</a>
                 </td>
               </tr></table>
             </td>
@@ -146,14 +145,14 @@ function boxRow(inner, bg, extra = "") {
           </tr>`
 }
 
-// Light (mist) or dark (abyss) panel with an eyebrow title. bodyHtml is trusted copy.
+// Light (mist) or dark (depth) panel with an eyebrow title. bodyHtml is trusted copy.
 export function callout(title, bodyHtml, { dark = false } = {}) {
   const color = dark ? "#FFFFFF" : INK
   const strong = dark ? "#FFFFFF" : DEPTH
   const body = bodyHtml.replace(/<strong>/g, `<strong style="color:${strong};">`)
   return boxRow(
     `${eyebrow(title, dark ? SUN : OCEAN)}<p style="margin:0;font-size:17px;line-height:26px;color:${color};">${body}</p>`,
-    dark ? ABYSS : MIST,
+    dark ? DEPTH : MIST,
   )
 }
 
@@ -177,8 +176,8 @@ function offerCard({ label, price, terms, note }) {
             <td style="padding:4px 0 20px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#FFFFFF;border:2px solid ${OCEAN};border-radius:20px;">
                 <tr><td style="padding:22px 24px 24px;font-family:${FONT};">
-                  <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="${SUN}" style="background:${SUN};border-radius:999px;padding:5px 12px;font-family:${FONT};font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:${ABYSS};">${esc(label)}</td></tr></table>
-                  <p style="margin:16px 0 0;font-size:52px;line-height:52px;font-weight:800;letter-spacing:-1.5px;color:${DEPTH};">${esc(price)}</p>
+                  ${eyebrow(label)}
+                  <p style="margin:0;font-size:52px;line-height:52px;font-weight:800;letter-spacing:-1.5px;color:${DEPTH};">${esc(price)}</p>
                   <p style="margin:6px 0 0;font-size:17px;line-height:24px;font-weight:600;color:${INK};">${esc(terms)}</p>
                   <p style="margin:12px 0 0;font-size:15px;line-height:22px;color:${MID};">${esc(note)}</p>
                 </td></tr>
@@ -218,7 +217,7 @@ export function shell(title, preview, rows, footer, { hero, prices = false } = {
   <meta name="color-scheme" content="light only" />
   <meta name="supported-color-schemes" content="light only" />
   <title>${esc(title)}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     @media screen and (max-width:620px) {
       .ypm-pad { padding-left:22px !important; padding-right:22px !important; }
@@ -233,10 +232,10 @@ export function shell(title, preview, rows, footer, { hero, prices = false } = {
       <td align="center" style="padding:28px 10px 24px;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
           <tr>
-            <td class="ypm-pad" bgcolor="${DEEP}" style="background:${DEEP};background-image:${HERO_GRAD};border-radius:20px 20px 0 0;padding:28px 40px 34px;font-family:${FONT};">
+            <td class="ypm-pad" bgcolor="${OCEAN}" style="background:${OCEAN};border-radius:20px 20px 0 0;padding:28px 40px 34px;font-family:${FONT};">
               <p style="margin:0;font-size:17px;line-height:22px;font-weight:800;letter-spacing:-0.2px;color:#FFFFFF;">Your Pool Mate</p>
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:22px;"><tr><td bgcolor="${PILL}" style="background:${PILL};border-radius:999px;padding:6px 14px;font-family:${FONT};font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#FFFFFF;">${esc(label)}</td></tr></table>
-              <h1 class="ypm-h1" style="margin:16px 0 0;font-family:${FONT};font-size:36px;line-height:40px;font-weight:800;letter-spacing:-1px;color:#FFFFFF;">${esc(before)}<span style="color:${SUN};">${esc(accent)}</span>${esc(after)}</h1>
+              <p style="margin:26px 0 0;font-size:13px;line-height:18px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#FFFFFF;">${esc(label)}</p>
+              <h1 class="ypm-h1" style="margin:8px 0 0;font-family:${FONT};font-size:36px;line-height:40px;font-weight:800;letter-spacing:-1px;color:#FFFFFF;">${esc(before)}<span style="color:${SUN};">${esc(accent)}</span>${esc(after)}</h1>
             </td>
           </tr>
           <tr>
@@ -285,8 +284,9 @@ function renderL1(name) {
   const preview = "Add one water test and you'll know exactly where your pool stands."
   const intro = "Thanks for giving Your Pool Mate a go. I built it because so many pool owners test at home as well as at the pool shop, but you only ever get the record from the shop, not what's happened in between."
   const split = "And if you visit more than one shop, your records are split. Your Pool Mate keeps your pool in your control."
-  const step = "Add one water test. Type in the numbers from your pool shop printout, or read a test strip and enter the results. You'll get a Health Score out of 100, whether it's good to swim, and exactly what to add, and how much, for anything that's out."
+  const step = "Add one water test. Take a photo of your test strip or pool shop printout, say the numbers out loud, or type them in. You check every reading before it's saved. Then you'll get a Health Score out of 100, whether it's good to swim, and exactly what to add, and how much, for anything that's out."
   const record = "Many pool builder and equipment warranties ask for water chemistry records if you ever need to make a claim. Every test you add is dated and kept, so the history is there when you need it."
+  const free = "No card needed and no commitment. If it's not for you, download your data and delete your account any time."
   const closing = "Anything confusing? Just hit reply. It comes straight to me."
   const text = `Hi ${name},
 
@@ -294,7 +294,7 @@ ${intro}
 
 ${split}
 
-You've got a 30-day free trial. No card needed.
+You've got a 30-day free trial. ${free}
 
 YOUR FIRST STEP
 ${step}
@@ -309,7 +309,7 @@ ${plainSignoff(closing)}${plainFooter(false)}`
           ${para(`Hi ${esc(name)},`)}
           ${para(intro)}
           ${para(split)}
-          ${para(`You've got a <strong style="color:${DEPTH};">30-day free trial</strong>. No card needed.`)}
+          ${para(`You've got a <strong style="color:${DEPTH};">30-day free trial</strong>. ${free}`)}
           ${callout("Your first step", step)}
           ${button(TEST_URL, "Add your first test")}
           ${callout("Why it's worth keeping a record", record, { dark: true })}
@@ -319,15 +319,15 @@ ${plainSignoff(closing)}${plainFooter(false)}`
 }
 
 function renderL2(name) {
-  const preview = "Type in the numbers and your Health Score is ready."
+  const preview = "Take a photo, check the numbers, and your Health Score is ready."
   const intro = "Your Pool Mate can't tell you much until it's seen your water. One test is all it takes."
   const ways = [
-    "<strong>Pool shop printout</strong>: type in the numbers they gave you",
-    "<strong>Test strips</strong>: dip, match the colours, enter the readings",
-    "<strong>Liquid test kit</strong>: same again, enter what you read",
+    "<strong>Pool shop printout</strong>: take a photo and the numbers fill themselves in",
+    "<strong>Test strip</strong>: dip it, then photograph it next to the colour chart on the bottle",
+    "<strong>Liquid test kit</strong>: say the numbers out loud, or type them in",
   ]
-  const after = "You'll get your Health Score and plain-English steps for anything that needs fixing."
-  const tip = "No test kit yet? Most pool shops will test a water sample for free. Bring the printout home and type it in."
+  const after = "You check every reading before it's saved. Then you'll get your Health Score and plain-English steps for anything that needs fixing."
+  const kit = "Most pool shops will test a water sample for free. Bring the printout home and take a photo of it."
   const closing = "Stuck on something? Hit reply. It comes straight to me."
   const text = `Hi ${name},
 
@@ -340,7 +340,7 @@ ${after}
 
 Add your first test: ${TEST_URL}
 
-${tip}
+No test kit yet? ${kit}
 
 Already done it? Ignore this one. You're on your way.
 
@@ -351,7 +351,7 @@ ${plainSignoff(closing)}${plainFooter(false)}`
           ${steps("Three ways to add it", ways)}
           ${para(after)}
           ${button(TEST_URL, "Add your first test")}
-          ${callout("No test kit yet?", "Most pool shops will test a water sample for free. Bring the printout home and type it in.")}
+          ${callout("No test kit yet?", kit)}
           ${para("Already done it? Ignore this one. You're on your way.", `font-size:15px;line-height:22px;padding-bottom:16px;color:${MID};`)}
           ${signoff(closing)}
   `, TRIAL_FOOTER, { hero: { eyebrow: "Your first test", h1: ["One test. ", "One clear answer.", ""] } })
@@ -365,9 +365,9 @@ function renderL3(name, membersOnly) {
     ? "Two parts of Your Pool Mate worth knowing about: My Shed and Ask Mate."
     : "Two parts of Your Pool Mate worth knowing about: Ask Mate and My Shed."
   const intro = "Your first water test is saved, so you've already seen your Health Score. Here are two other parts of Your Pool Mate that are worth a look."
-  const askMate = "Ask any pool question in plain English, like why the water's gone cloudy, or how long after adding chlorine you can swim. Ask Mate knows your pool's size and your latest readings, so the answer fits your pool." + (membersOnly ? " It comes with membership." : "")
+  const askMate = "Ask any pool question in plain English, like why the water's gone cloudy, or how long after adding chlorine you can swim. Ask Mate knows your pool's size and your latest readings, so the answer fits your pool. Tap the pool ring in the app to ask." + (membersOnly ? " It comes with membership." : "")
   const cta = membersOnly ? "Open My Shed" : "Try Ask Mate"
-  const shed = "Add the chemicals you've already got on hand. Your plan uses them first, tells you when there's no need to buy more, and adds anything you're short of to your shopping list."
+  const shed = "Add the chemicals you've already got on hand. Your plan uses them first, tells you when there's no need to buy more, and adds anything you're short of to your shopping list. It's under More, then Chemicals."
   const closing = "Questions? Hit reply. It comes straight to me."
   const text = `Hi ${name},
 
@@ -401,14 +401,14 @@ function renderL4(name, founding, testCount, membersOnly) {
   const intro = count && testCount > 0
     ? `You're halfway through your 30-day trial, and you've added ${count} so far. Each one is dated and kept, and that record is doing a second job too.`
     : "You're about halfway through your 30-day trial. If you've been adding tests, your history is starting to show a pattern, and it's doing a second job too."
-  const warranty = "Many pool builder warranties, and plenty of pump, filter and chlorinator makers, can ask for water chemistry records before they honour a claim. Every test in Your Pool Mate is saved with its date, and " + (membersOnly ? "members can download the full record as a PDF or spreadsheet from Chemistry in the app." : "you can download the full record as a PDF or spreadsheet from Chemistry in the app.")
+  const warranty = "Many pool builder warranties, and plenty of pump, filter and chlorinator makers, can ask for water chemistry records before they honour a claim. Every test in Your Pool Mate is saved with its date, and " + (membersOnly ? "members can download the full record as a PDF or spreadsheet from History in the app." : "you can download the full record as a PDF or spreadsheet from History in the app.")
   const nudge = testCount === 0
     ? "You haven't added a test yet. Your first one takes about a minute, and it starts the record."
     : count
       ? "Add one a week and the record keeps building. It takes about a minute."
       : "Haven't tested much yet? Now's a good time. It takes about a minute."
   const offerHtml = founding
-    ? `When your trial ends, you can keep going as a <strong style="color:${DEPTH};">founding member</strong> for <strong style="color:${DEPTH};">$79 once</strong>, for life. That price is held for the first 300 people to sign up, and you're one of them. No need to decide today.`
+    ? `When your trial ends, you can keep going as a <strong style="color:${DEPTH};">founding member</strong> for <strong style="color:${DEPTH};">$79 once</strong>, for life. That price is for the first 300 members to pay, then it's $49/year. No need to decide today.`
     : `When your trial ends, you can keep going for <strong style="color:${DEPTH};">$49/year</strong>. No need to decide today.`
   const offerPlain = offerHtml.replace(/<[^>]+>/g, "")
   const closing = "If something's confusing or missing, hit reply. I read every one."
@@ -438,21 +438,23 @@ ${plainSignoff(closing)}${plainFooter(true)}`
   return { preview, text, html }
 }
 
-function renderL5(name, founding, trialEndsAt, testCount) {
+function renderL5(name, founding, trialEndsAt, testCount, membersOnly) {
   const count = testsLabel(testCount)
   const ends = trialEndLabel(trialEndsAt)
   const preview = founding
-    ? "As one of the first 300, your price is $79 once, for life."
+    ? "$79 once, for life, for the first 300 members to pay."
     : "Keep your pool records for $49/year."
   const endsHtml = ends
     ? `Your free trial ends on <strong style="color:${DEPTH};">${esc(ends)}</strong>.`
     : "Your free trial ends in a few days."
   const offer = founding
-    ? { label: "Founding member", price: "$79", terms: "once, lifetime access", note: "Held for you as one of the first 300 to sign up. After the first 300 it's $49/year." }
+    ? { label: "Founding member", price: "$79", terms: "once, lifetime access", note: "For the first 300 members to pay. After that it's $49/year." }
     : { label: "Yearly", price: "$49", terms: "per year", note: "That's $49/year, billed once a year. Cancel any time. Payments are handled securely by Stripe." }
   const how = "Join any time from Profile in the app, or wait and the app will show you how when your trial ends. It takes about a minute, and you pay securely through Stripe."
+  // Only for trials that leave these out: everyone else has had them all along.
+  const extra = "Joining also opens Ask Mate, Costs, the iAquaLink chlorinator connection, and your full record as a PDF or spreadsheet."
   const kept = count && testCount > 0 ? `your ${count}, each with its date, ${testCount === 1 ? "stays" : "stay"} saved` : "your test history stays saved"
-  const safe = `We never took a card for the trial, so nothing gets charged automatically. If you don't join, your access pauses, but ${kept}, ready if you come back.`
+  const safe = `We never took a card for the trial, so nothing gets charged automatically. If you don't join, your access pauses, but ${kept}, ready if you come back. You can still download your data or delete your account.`
   const closing = "Not sure it's for you? Hit reply and tell me why. I read every one."
   const cta = founding ? "Claim founding access" : "Keep my pool records"
   const text = `Hi ${name},
@@ -461,7 +463,7 @@ ${endsHtml.replace(/<[^>]+>/g, "")} If Your Pool Mate has earned its place, here
 
 ${offer.label}: ${offer.price} ${offer.terms}
 ${offer.note}
-
+${membersOnly ? `\n${extra}\n` : ""}
 ${how}
 
 ${cta}: ${APP_URL}
@@ -474,6 +476,7 @@ ${plainSignoff(closing)}${plainFooter(true)}`
           ${para(`Hi ${esc(name)},`)}
           ${para(`${endsHtml} If Your Pool Mate has earned its place, here's what it costs to keep it:`)}
           ${offerCard(offer)}
+          ${membersOnly ? para(extra) : ""}
           ${para(how.replace("Profile", `<strong style="color:${DEPTH};">Profile</strong>`))}
           ${button(APP_URL, cta)}
           ${callout("No surprise charges", safe)}
@@ -490,6 +493,7 @@ function renderL6(name, input, founding) {
   const records = amount ? `${plan} · ${amount}` : plan
   const receiptPlain = receipt ? `\nReceipt: ${receipt}` : ""
   const thanks = "Your membership is active now. Thank you, genuinely. Every member helps me keep building this."
+  const open = "Everything in the app is open to you, including Ask Mate, Costs, and your full record as a PDF or spreadsheet."
   const next = founding
     ? "As a founding member, every new feature is yours as it ships. From here, just add a test whenever you check the pool. The longer your history, the more useful your Health Score trend, and the stronger your warranty record."
     : "From here, just add a test whenever you check the pool. The longer your history, the more useful your Health Score trend, and the stronger your warranty record."
@@ -497,6 +501,8 @@ function renderL6(name, input, founding) {
   const text = `Hi ${name},
 
 ${thanks}
+
+${open}
 
 ${next}
 
@@ -516,6 +522,7 @@ ${plainSignoff(closing)}${plainFooter(true)}`
   const html = shell(SUBJECTS.L6, preview, `
           ${para(`Hi ${esc(name)},`)}
           ${para(thanks)}
+          ${para(open)}
           ${para(next)}
           ${button(APP_URL, "Open the app")}
           ${recordsBox}
@@ -530,14 +537,14 @@ function renderL7(name) {
   const preview = "One quick favour, and I'll only ask once."
   const ask = "I'll only ask this once. Your Pool Mate isn't run by any big business, and word of mouth from people like you is how it grows."
   const who = "If you know someone who's never quite sure what their pool needs (a neighbour, a mate, someone in the family), send them this link:"
-  const gets = "They'll get a 30-day free trial, no card needed."
+  const gets = "They'll get a 30-day free trial, no card needed and no commitment."
   const closing = "If you'd rather not, that's completely fine. Thanks for being here."
   const text = `Hi ${name},
 
 ${ask}
 
 ${who}
-${SITE_URL}
+${REFERRAL_URL}
 
 ${gets}
 
@@ -546,7 +553,7 @@ ${plainSignoff(closing)}${plainFooter(false)}`
           ${para(`Hi ${esc(name)},`)}
           ${para(ask)}
           ${para(who)}
-          ${button(SITE_URL, "Share Your Pool Mate")}
+          ${button(REFERRAL_URL, "Share Your Pool Mate")}
           ${para(gets)}
           ${signoff(closing)}
   `, "You're receiving this because you've used Your Pool Mate. We send this ask once.", {
@@ -573,7 +580,7 @@ export function renderTemplate(template, input = {}) {
       body = renderL4(name, founding, input.testCount, input.membersOnly === true)
       break
     case "L5":
-      body = renderL5(name, founding, input.trialEndsAt, input.testCount)
+      body = renderL5(name, founding, input.trialEndsAt, input.testCount, input.membersOnly === true)
       break
     case "L6":
       body = renderL6(name, input, founding)

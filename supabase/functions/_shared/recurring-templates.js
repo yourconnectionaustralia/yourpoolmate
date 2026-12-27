@@ -1,20 +1,19 @@
 // Weekly test reminder and monthly pool report: subjects and bodies.
-// Same voice and same house rules as L1-L7: hyphens only, no "log", no "photo".
+// Same voice, look and house rules as L1-L7: hyphens only, no "log".
 
 import {
-  APP_URL, FROM_ADDRESS, REPLY_TO, button, esc, greetingName, para, plainSignoff, shell, signoff,
+  APP_URL, FONT, FROM_ADDRESS, MID, REPLY_TO, button, esc, greetingName, para, plainSignoff, shell, signoff,
 } from "./lifecycle-templates.js"
 import { dayName } from "./recurring-rules.js"
 
 function assertStyle(kind, blob) {
   if (blob.includes("—") || blob.includes("–") || /&(mdash|ndash|#8212|#8211|#x2014|#x2013);/i.test(blob)) throw new Error(`${kind} contains a dash that is not a hyphen`)
   if (/\blog\b/i.test(blob)) throw new Error(`${kind} uses "log"`)
-  if (/photo/i.test(blob)) throw new Error(`${kind} mentions a photo`)
   if (blob.includes("{{") || blob.includes("undefined") || blob.includes("NaN")) throw new Error(`${kind} has an unreplaced field`)
 }
 
 function unsubHtml(label, url) {
-  return `<p style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#4E6671;text-align:center;margin:0 0 32px;padding:0 16px;">${esc(label)} <a href="${esc(url)}" style="color:#4E6671;text-decoration:underline;">Unsubscribe</a></p>`
+  return `<p style="font-family:${FONT};font-size:13px;line-height:20px;color:${MID};text-align:center;margin:0 0 32px;padding:0 16px;">${esc(label)} <a href="${esc(url)}" style="color:${MID};text-decoration:underline;">Unsubscribe</a></p>`
 }
 
 function daysAgoText(days) {
@@ -42,7 +41,7 @@ export function renderWeeklyReminder(input) {
     para(`Hi ${esc(name)},`),
     para(esc(body)),
     button(link, "Test my water"),
-    para(esc(tail), "font-size:14px;line-height:1.5;color:#555;padding-bottom:14px;"),
+    para(esc(tail), `font-size:15px;line-height:22px;color:${MID};padding-bottom:14px;`),
     signoff("See you on the other side of the test."),
   ].join("\n"), null, { hero: { eyebrow: "Test day", h1: ["Time to test your ", "pool water", "."] } }).replace("</body>", `${unsubHtml(unsubLabel, input.unsubscribeUrl)}\n</body>`)
 
@@ -91,7 +90,7 @@ export function renderMonthlyReport(input) {
     readingsLine(input.lastReadings),
   ].filter(Boolean)
   const intro = `Here's how your pool went in ${input.monthName}.`
-  const tail = "Your full record is in the app under Chemistry. Members can download it there as a PDF or spreadsheet, to hand over if you ever need to show your water history."
+  const tail = "Your full record is in the app under History. Members can download it there as a PDF or spreadsheet, to hand over if you ever need to show your water history."
   const unsubLabel = "Don't want this monthly report?"
 
   const factRows = facts.map((f) => para(esc(f), "font-size:16px;line-height:1.5;padding-bottom:8px;")).join("\n")
@@ -101,7 +100,7 @@ export function renderMonthlyReport(input) {
     factRows,
     `<tr><td style="padding-top:8px;"></td></tr>`,
     button(link, "Open your pool"),
-    para(esc(tail), "font-size:14px;line-height:1.5;color:#555;padding-bottom:14px;"),
+    para(esc(tail), `font-size:15px;line-height:22px;color:${MID};padding-bottom:14px;`),
     signoff("Thanks for keeping the record."),
   ].join("\n"), null, {
     hero: {
