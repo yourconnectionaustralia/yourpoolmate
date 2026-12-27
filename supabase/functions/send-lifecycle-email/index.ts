@@ -1,7 +1,7 @@
 // File: supabase/functions/send-lifecycle-email/index.ts
 // Deno runtime — NOT Node.js
 //
-// Scheduled + manual entry point for L1–L7 lifecycle mail.
+// Scheduled + manual entry point for L1–L7 and L13 lifecycle mail.
 // Deploy WITHOUT JWT verification. Callers authenticate with
 // LIFECYCLE_CRON_SECRET (a manual POST), or the database timer's own token
 // (migration 036, kept in Vault), which can start the two sweeps and nothing else.

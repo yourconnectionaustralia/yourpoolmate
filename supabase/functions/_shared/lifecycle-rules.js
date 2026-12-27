@@ -1,9 +1,10 @@
-// Pure eligibility + allowlist rules for L1–L7 lifecycle mail.
+// Pure eligibility + allowlist rules for L1–L7 and L13 lifecycle mail.
+// L13 is "add it to your home screen". L8–L12 are kept for the Nov 2026 drafts.
 // No network, no Deno APIs. Imported by the edge function and by node:test.
 //
 // S1–S3 seasonal emails are manual. They are not template keys here.
 
-export const TEMPLATE_KEYS = ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]
+export const TEMPLATE_KEYS = ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L13"]
 
 export const DEFAULT_ALLOWLIST_EMAIL = "yourconnectionaustralia@gmail.com"
 
@@ -29,6 +30,12 @@ export const WINDOWS = {
   l7PaidMinDays: 2,
   l7PaidMaxDays: 21,
   l6GapDays: 2,
+  // Home screen email: once they have had a few days with the app, clear of the
+  // welcome and test emails, and done before the mid-trial email on day 13.
+  l13MinDays: 4,
+  l13MaxDays: 12,
+  l13GapHours: 36,
+  l13MaxRecentSends: 2,
   standardTrialMinDays: 28,
   standardTrialMaxDays: 40,
   pendingLockMinutes: 15,
@@ -37,7 +44,8 @@ export const WINDOWS = {
 export const MAX_SENDS_PER_SWEEP = 20
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const PRIORITY = ["L1", "L3", "L6", "L2", "L5", "L4", "L7"]
+// L13 is last: it is a tip, so it gives way to everything else.
+const PRIORITY = ["L1", "L3", "L6", "L2", "L5", "L4", "L7", "L13"]
 
 export function ageMs(from, now) {
   if (!from) return null
@@ -90,6 +98,16 @@ function l6GapOk(sends, now) {
   const l6 = rowFor(sends, "L6")
   if (!l6) return true
   return within(l6.created_at, now, WINDOWS.l6GapDays * DAY_MS, Number.POSITIVE_INFINITY)
+}
+
+// At least 36 hours since the last email, and no more than three in any 7 days.
+function hasQuietGap(sends, now) {
+  const ages = (sends ?? [])
+    .filter((row) => row.status === "sent" || row.status === "pending")
+    .map((row) => ageMs(row.created_at, now))
+    .filter((age) => age !== null)
+  if (ages.some((age) => age < WINDOWS.l13GapHours * 60 * 60 * 1000)) return false
+  return ages.filter((age) => age < 7 * DAY_MS).length <= WINDOWS.l13MaxRecentSends
 }
 
 function isEligible(key, candidate, sends, now) {
@@ -159,6 +177,17 @@ function isEligible(key, candidate, sends, now) {
         )
       return testPath || paidPath
     }
+    case "L13":
+      return (candidate.is_premium === true || trialStillOpen(candidate, now))
+        && within(
+          candidate.created_at,
+          now,
+          WINDOWS.l13MinDays * DAY_MS,
+          WINDOWS.l13MaxDays * DAY_MS,
+        )
+        && hasQuietGap(sends, now)
+        // Just paid: the thank-you (L6) goes first, then the 36-hour gap applies.
+        && !within(candidate.premium_since, now, 0, WINDOWS.l13GapHours * 60 * 60 * 1000)
     default:
       return false
   }

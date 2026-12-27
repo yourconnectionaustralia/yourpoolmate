@@ -5,6 +5,7 @@ import {
   DEFAULT_ALLOWLIST_EMAIL,
   FROM_ADDRESS,
   REPLY_TO,
+  TEMPLATE_KEYS,
   idempotencyKey,
   isAllowlisted,
   isStandardTrial,
@@ -85,7 +86,7 @@ test("from and reply-to are the locked addresses", () => {
 })
 
 test("every template stays inside the style rules", () => {
-  const keys = ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]
+  const keys = ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L13"]
   for (const founding of [true, false]) {
     for (const key of keys) {
       const rendered = renderTemplate(key, {
@@ -261,6 +262,7 @@ test("subjects stay on the locked lines", () => {
   assert.equal(renderTemplate("L5", { foundingMember: true }).subject, "Your free trial ends this week")
   assert.equal(renderTemplate("L6", { plan: "annual" }).subject, "Welcome aboard - you're all set")
   assert.equal(renderTemplate("L7", {}).subject, "Know another pool owner?")
+  assert.equal(renderTemplate("L13", {}).subject, "Put Your Pool Mate on your home screen")
 })
 
 test("L5 names the trial end date in Melbourne time, or falls back", () => {
@@ -296,7 +298,7 @@ test("test buttons open the test form; L4 and L5 show the record so far", () => 
 })
 
 test("no email names a founder or shows an ABN, and none has a dash that is not a hyphen", () => {
-  const all = ["L1", "L2", "L3", "L4", "L5", "L6", "L7"].map((key) =>
+  const all = ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L13"].map((key) =>
     renderTemplate(key, { firstName: "James", foundingMember: true, testCount: 3, plan: "founding_lifetime", amountCents: 7900, currency: "aud", trialEndsAt: "2026-11-19T14:00:00.000Z" }))
   all.push(renderWeeklyReminder({ firstName: "James", reminderDay: 6, daysSinceTest: 9, tests: 3, lastScore: 82, unsubscribeUrl: "https://example.com/u" }))
   all.push(renderMonthlyReport({ firstName: "James", monthName: "October", tests: 4, firstScore: 71, lastScore: 86, bestScore: 88, lowestScore: 71, doses: 5, lastReadings: null, unsubscribeUrl: "https://example.com/u" }))
@@ -320,4 +322,35 @@ test("L1 explains home and shop testing, L3 introduces Ask Mate and My Shed, L7 
   const l7 = renderTemplate("L7", { firstName: "James" })
   assert.ok(l7.text.includes("isn't run by any big business"))
   assert.equal(l7.text.includes("one-person"), false)
+})
+
+test("L13 goes once, days 4 to 12, and gives way to every other email", () => {
+  const sent = (key, days) => ({ template_key: key, status: "sent", created_at: ago(days * DAY) })
+  assert.equal(nextTemplate(standard(3.9), [sent("L1", 3.9), sent("L2", 1.9)], NOW), null)
+  assert.equal(nextTemplate(standard(4.1), [sent("L1", 4.1), sent("L2", 2.1)], NOW), "L13")
+  assert.equal(nextTemplate(standard(11.9), [sent("L1", 11.9)], NOW), "L13")
+  assert.equal(nextTemplate(standard(12.1), [sent("L1", 12)], NOW), null)
+  assert.equal(nextTemplate(standard(5), [sent("L1", 5), sent("L2", 3), sent("L13", 1)], NOW), null)
+  // Not twice, even if the address was held back by the allowlist.
+  assert.equal(nextTemplate(standard(5), [sent("L1", 5), sent("L2", 3), { template_key: "L13", status: "skipped", created_at: ago(DAY) }], NOW), null)
+  // Their first-test email wins, then L13 waits 36 hours.
+  const tested = standard(5, { test_count: 1, first_test_at: ago(DAY) })
+  assert.equal(nextTemplate(tested, [sent("L1", 5)], NOW), "L3")
+  assert.equal(nextTemplate(tested, [sent("L1", 5), sent("L3", 1)], NOW), null)
+  assert.equal(nextTemplate(tested, [sent("L1", 5), sent("L3", 1.6)], NOW), "L13")
+  // Never a fourth email inside 7 days.
+  assert.equal(nextTemplate(tested, [sent("L1", 5), sent("L2", 3), sent("L3", 1.6)], NOW), null)
+  // Only people who can open the app.
+  const ended = standard(5, { trial_ends_at: ago(DAY) })
+  assert.equal(nextTemplate(ended, [sent("L1", 5), sent("L2", 3)], NOW), null)
+})
+
+test("L13 covers iPhone and Android, and the ledger accepts every template key", () => {
+  const mail = renderTemplate("L13", { firstName: "James" })
+  for (const words of ["Safari", "menu button", "Share", "View More", "Add to Home Screen", "Edit Actions", "Open as Web App", "Chrome", "Install"]) {
+    assert.ok(mail.text.includes(words), words)
+    assert.ok(mail.html.includes(words), words)
+  }
+  const sql = readFileSync(new URL("../../migrations/037_home_screen_email.sql", import.meta.url), "utf8")
+  for (const key of TEMPLATE_KEYS) assert.ok(sql.includes(`'${key}'`), key)
 })

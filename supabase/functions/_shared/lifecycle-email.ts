@@ -1,7 +1,7 @@
 // File: supabase/functions/_shared/lifecycle-email.ts
 // Deno runtime — NOT Node.js
 //
-// Shared sender for L1–L7. Used by send-lifecycle-email (sweep + manual)
+// Shared sender for L1–L7 and L13. Used by send-lifecycle-email (sweep + manual)
 // and by stripe-webhook (L6, after premium is granted).
 //
 // Allowlist hard-stop: fetch() to Resend runs only after mayCallResend().
