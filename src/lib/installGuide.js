@@ -57,13 +57,20 @@ export function shouldShowInstallGuide({ platform, visits = 0, dismissedAt = nul
   return true;
 }
 
-// Apple (iPhone User Guide, "Bookmark a website in Safari", iOS 26): the Share
-// button is inside the More button, or in the toolbar when Safari's tab bar is
-// at the top or bottom. "Add to Home Screen" may need adding with Edit Actions.
+// Checked on a real iPhone (iOS 27.0.1, Dec 2026): Share is behind the menu button
+// (three lines) and "Add to Home Screen" is behind "View More". Other versions follow
+// Apple's iPhone User Guide: iOS 26 shows three dots, and Share is already in view when
+// Safari's tab bar is at the top or bottom. "Add to Home Screen" may need Edit Actions.
+// Somebody signed in on Safari stays signed in from the icon.
+// Keep in step with the home screen email (renderL13 in
+// supabase/functions/_shared/lifecycle-templates.js).
 export const IOS_STEPS = [
-  'In Safari, tap the Share button. It is the square with an arrow pointing up. If you cannot see it, tap the "More" button (three dots) first, then tap Share.',
-  'Scroll down the list and tap "Add to Home Screen". If it is not there, scroll to the bottom, tap "Edit Actions", then tap "Add to Home Screen".',
-  'Tap "Add". Your Pool Mate now sits on your home screen like any other app.',
+  'Tap the menu button. It is the three lines just left of the web address. On some iPhones it is three dots. If you can already see the Share button, skip to step 2.',
+  'Tap "Share", the square with an arrow pointing up.',
+  'Tap "View More", the down arrow at the bottom right. If it is not there, scroll the panel down instead.',
+  'Scroll down a little and tap "Add to Home Screen". If it is not in the list, scroll to the very bottom, tap "Edit Actions" and add it from there.',
+  'Leave "Open as Web App" on, then tap "Add".',
+  'Tap the blue Pool Mate icon on your home screen. If it asks you to sign in, use the same details as always.',
 ];
 
 // Google (Chrome Help, "Use web apps", Android): More, then Add to home screen,
