@@ -1,4 +1,4 @@
-// L1–L7 subjects and bodies. Design matches the Dec 2026 look (docs/DESIGN_SPEC.md):
+// L1–L7 and L13 subjects and bodies. Design matches the Dec 2026 look (docs/DESIGN_SPEC.md):
 // Inter Tight, a flat ocean band with a yellow key phrase, yellow buttons, a
 // depth panel for the warranty message, no capsule labels. No images.
 // House rules: hyphens only (no en/em dashes), "test" rather than "log".
@@ -39,6 +39,7 @@ const SUBJECTS = {
   L5: "Your free trial ends this week",
   L6: "Welcome aboard - you're all set",
   L7: "Know another pool owner?",
+  L13: "Put Your Pool Mate on your home screen",
 }
 
 export function greetingName(raw) {
@@ -562,6 +563,66 @@ ${plainSignoff(closing)}${plainFooter(false)}`
   return { preview, text, html }
 }
 
+// The steps must match the how-to video and the guide. iPhone steps checked on a real
+// iPhone (iOS 27.0.1, Dec 2026). Other versions: Apple's iPhone User Guide, iOS 26 and 27.
+// The app's own steps (src/lib/installGuide.js) still use the iOS 26 wording.
+function renderL13(name) {
+  const preview = "It opens in one tap, like any other app. No app store needed."
+  const intro = "Here's a handy one. You can put Your Pool Mate on your phone's home screen, so it opens in one tap and you won't lose it in your browser. There's nothing to download from an app store."
+  const iphone = [
+    "Open <strong>Safari</strong> and go to <strong>app.yourpoolmate.com.au</strong>. Sign in there first, so the new icon opens straight to your pool.",
+    "Tap the <strong>menu button</strong>. It's the three lines just left of the web address. On some iPhones it's three dots.",
+    "Tap <strong>Share</strong>, the square with an arrow pointing up.",
+    "Tap <strong>View More</strong>, the down arrow at the bottom right. No View More? Scroll the panel down instead.",
+    "Scroll down a little and tap <strong>Add to Home Screen</strong>.",
+    "Leave <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.",
+    "Tap the blue <strong>Pool Mate</strong> icon on your home screen. If it asks you to sign in, use the same details as always.",
+  ]
+  const missing = "Can you already see a Share button in Safari? Tap it and skip to step 4. If Add to Home Screen isn't in the list, scroll to the very bottom, tap Edit Actions and add it from there."
+  const android = [
+    "Open <strong>Chrome</strong> and go to <strong>app.yourpoolmate.com.au</strong>.",
+    "Tap the menu (three dots) to the right of the address bar.",
+    "Tap <strong>Add to home screen</strong>, then tap <strong>Install</strong>. On some phones it says Install app straight away.",
+  ]
+  const after = "From then on, tap the blue Pool Mate icon any time you want to check your pool."
+  const closing = "Stuck on a step? Hit reply and tell me which phone you have. It comes straight to me."
+  const plain = (items) => items.map((s, i) => `${i + 1}. ${s.replace(/<\/?strong>/g, "")}`).join("\n")
+  const text = `Hi ${name},
+
+${intro}
+
+ON AN IPHONE
+${plain(iphone)}
+
+${missing}
+
+ON AN ANDROID PHONE
+${plain(android)}
+
+${after}
+
+Open Your Pool Mate: ${APP_URL}
+
+Already done it? Ignore this one.
+
+${plainSignoff(closing)}${plainFooter(false)}`
+  const small = `font-size:15px;line-height:22px;padding-bottom:16px;color:${MID};`
+  const html = shell(SUBJECTS.L13, preview, `
+          ${para(`Hi ${esc(name)},`)}
+          ${para(intro)}
+          ${steps("On an iPhone", iphone)}
+          ${para(missing, small)}
+          ${steps("On an Android phone", android)}
+          ${para(after)}
+          ${button(APP_URL, "Open Your Pool Mate")}
+          ${para("Already done it? Ignore this one.", small)}
+          ${signoff(closing)}
+  `, "You're receiving this because you have a Your Pool Mate account.", {
+    hero: { eyebrow: "Handy tip", h1: ["Your pool, ", "one tap away", "."] },
+  })
+  return { preview, text, html }
+}
+
 export function renderTemplate(template, input = {}) {
   const name = greetingName(input.firstName)
   const founding = input.foundingMember === true
@@ -587,6 +648,9 @@ export function renderTemplate(template, input = {}) {
       break
     case "L7":
       body = renderL7(name)
+      break
+    case "L13":
+      body = renderL13(name)
       break
     default:
       throw new Error(`Unknown lifecycle template ${template}`)
