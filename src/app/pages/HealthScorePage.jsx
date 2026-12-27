@@ -6,7 +6,7 @@ import { scoreChange } from '../../lib/scoreChange.js';
 import { testPrompt } from '../../lib/testPrompt.js';
 import { STATE_TIME_ZONE, rangeFor, turnoverHours } from '../../lib/plan.js';
 import { readingGauge } from '../../lib/readingGauge.js';
-import { mateHeadline } from '../../lib/mateHeadline.js';
+import { mateHeadline, openingHeadline, testIsDue } from '../../lib/mateHeadline.js';
 import { displayNameFromUser, greetingPhrase } from '../../lib/greeting.js';
 import { LowStock, NextJob, Shortcuts, ThirtyDays, PumpHours, ToBuy } from '../../components/HomeCards.jsx';
 import { fmtReading, formatRelative } from '../helpers.js';
@@ -105,7 +105,7 @@ export function HealthScorePage({
   testData, poolProfile, events = [], onLogFirst, onLogTest, user, reminderOffer = null, careDue = [], onOpenCare, onOpenFixer,
   plan, next, doneCount = 0, done = {}, skipped = {}, passed = {}, shopCount = 0, onOpen, ctx, tests = [], low = [], pins = [], badges = {},
   afterTest = null, toBuy = [], retest = null, rain = null, onRain, onClearRain, onYardDone,
-  weather = null, postcode = '', equipment = [], startHidden = false, onHideStart, onShowAround,
+  weather = null, postcode = '', equipment = [], startHidden = false, onHideStart, onShowAround, opening = null,
 }) {
   const day = useDayLabel();
   const name = displayNameFromUser(user);
@@ -170,7 +170,13 @@ export function HealthScorePage({
   const change = scoreChange(tests);
 
   const allIn = !next && doneCount > 0 && Object.keys(skipped).length === 0;
-  const say = mateHeadline({ plan, test: testData, name, allIn });
+  // On opening, ask after the pool rather than bring up the last test. The result
+  // is the headline once there is news: a test saved, or the jobs finished, this visit.
+  const justTested = Boolean(opening?.testedAt) && opening.testedAt === lastTest;
+  const justFinished = allIn && Object.values(done).some((e) => +new Date(e.date) >= opening?.since);
+  const say = justTested || justFinished
+    ? mateHeadline({ plan, test: testData, name, allIn })
+    : openingHeadline({ plan, name, due: testIsDue({ plan, prompt, retest }), turn: opening?.turn });
 
   return (
     <div className="home">
