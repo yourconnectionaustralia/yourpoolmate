@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { mateHeadline } from './mateHeadline.js';
+import { LOOK_LINES, TEST_LINES, mateHeadline, openingHeadline, testIsDue } from './mateHeadline.js';
 import { buildPlan, planContext } from './plan.js';
 import { planAfterRain, rainEventFor } from './rain.js';
 import { RING_SPOTS, barFor, cleanSpot, countVisit, showsName } from './mateRing.js';
@@ -54,6 +54,36 @@ test('with every job ticked it says so, and still sends them to a new test', () 
 
 test('no name, no test: still a sentence', () => {
   assert.equal(mateHeadline().title, "Hey there, let's check the water.");
+});
+
+test('opening the app never brings up the last test, and never sounds like an all-clear', () => {
+  for (const r of [{ freeChlor: 0.2 }, { freeChlor: 8 }, { pH: 8.2 }, { poolLook: 'green' }, {}]) for (const due of [true, false]) for (let turn = 0; turn < 8; turn++) {
+    const { plan } = say(r);
+    const o = openingHeadline({ plan, name: 'Sam Taylor', due, turn });
+    assert.match(o.title, /^Hey Sam, /);
+    assert.doesNotMatch(`${o.title} ${o.next}`, /chlorine|pH|green|cloudy|too low|too high|looking good|safe|swim|undefined/);
+  }
+  assert.equal(openingHeadline({ name: 'Sam' }).title, "Hey Sam, how's the pool looking?");
+  assert.equal(openingHeadline({ due: true }).title, 'Hey there, time for a test.');
+});
+
+test('the opening lines take turns', () => {
+  for (const [lines, due] of [[LOOK_LINES, false], [TEST_LINES, true]]) {
+    const seen = lines.map((_, turn) => openingHeadline({ due, turn }).title);
+    assert.equal(new Set(seen).size, lines.length);
+    assert.equal(openingHeadline({ due, turn: lines.length }).title, seen[0]);
+  }
+});
+
+test('it asks for a test only when one is due', () => {
+  const { plan } = say({ freeChlor: 0.8 });
+  assert.equal(testIsDue({ plan, prompt: { kind: 'upcoming', days: 3 } }), false);
+  assert.equal(testIsDue({ plan, prompt: { kind: 'upcoming', days: 0 } }), true);
+  assert.equal(testIsDue({ plan, prompt: { kind: 'stale' } }), true);
+  assert.equal(testIsDue({ plan, retest: { kind: 'now' } }), true);
+  assert.equal(testIsDue({ plan, prompt: { kind: 'stale' }, retest: { kind: 'wait' } }), false);
+  assert.equal(testIsDue({ plan: say({}, { days: 20 }).plan }), true);
+  assert.match(openingHeadline({ plan: say({ freeChlor: 0.8 }, { rain: true }).plan }).title, /rain changes things/);
 });
 
 test('the swim call is always on Today in full, beside the friendly line', () => {

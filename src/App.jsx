@@ -42,6 +42,7 @@ import { Sidebar } from './app/nav/Sidebar.jsx';
 import { HelpSheet } from './app/overlays/HelpSheet.jsx';
 import { VolumeGateModal } from './app/overlays/VolumeGateModal.jsx';
 import { HealthScorePage } from './app/pages/HealthScorePage.jsx';
+import { useOpening } from './app/opening.js';
 import { WaterTestsPage, readDoseIds, writeDoseIds } from './app/pages/WaterTestsPage.jsx';
 import { TrialExpiredScreen } from './app/screens/TrialExpiredScreen.jsx';
 import { canUseMemberFeatures } from './lib/paidFeatures.js';
@@ -63,6 +64,7 @@ export default function App() {
   // 'instant', so the old scroll position is never seen sliding away.
   useLayoutEffect(() => { window.scrollTo?.({ top: 0, behavior: 'instant' }); }, [activeView]);
   const [testData, setTestData] = useState(null);       // latest test
+  const [opening, noteTest] = useOpening();             // which greeting Today shows this visit
   const [testHistory, setTestHistory] = useState([]);   // all tests
   const [poolProfile, setPoolProfile] = useState(DEFAULT_POOL);
   const [showScan, setShowScan] = useState(false);
@@ -429,6 +431,7 @@ export default function App() {
       setTestData(next[next.length - 1]);
       return next;
     });
+    if (isNewest) noteTest(data.createdAt);
     persistTest(data, pool);
     trackEvent('test_logged', { method: data.source || 'manual' });
     // An older printout lands in the Chemistry log at its real date.
@@ -913,6 +916,7 @@ export default function App() {
               startHidden={startHidden}
               onHideStart={hideStartList}
               onShowAround={showAround}
+              opening={opening}
               plan={dosePlan}
               next={next}
               doneCount={doneCount}
