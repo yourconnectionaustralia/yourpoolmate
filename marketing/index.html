@@ -344,11 +344,11 @@
     input[type=range]::-moz-range-track { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #D5E3E9 var(--a, 0%), #7CC4AA var(--a, 0%) var(--b, 0%), #D5E3E9 var(--b, 0%)); }
     input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; margin-top: -12px; border-radius: 50%; background: var(--ocean); border: 5px solid var(--white); box-shadow: 0 0 0 2px var(--ocean); }
     input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--ocean); border: 5px solid var(--white); box-shadow: 0 0 0 2px var(--ocean); }
-    .verdict { grid-area: 1 / 2; align-self: start; }
+    .verdict { grid-area: 1 / 2 / 3 / 2; align-self: start; }
     .call { font-size: clamp(38px, 4.4vw, 60px); font-weight: 800; letter-spacing: -.02em; line-height: .95; color: var(--depth); }
     .verdict[data-tone=good] .call { color: var(--green); } .verdict[data-tone=wait] .call { color: var(--red); }
     .call-why { font-size: 18px; line-height: 1.4; margin-top: 10px; min-height: 2.8em; }
-    .answer { grid-area: 2 / 2 / 4 / 2; margin-top: 18px; }
+    .answer { grid-area: 3 / 2; margin-top: 18px; }
     .doses { list-style: none; border-radius: 28px; background: var(--mist); padding: 6px 22px; }
     .doses li { padding: 18px 0; } .doses li + li { border-top: 1px solid rgba(6,59,76,.14); }
     .doses .what { display: block; font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--depth); }
@@ -362,6 +362,25 @@
     .drawn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(28px, 5vw, 80px); align-items: center; }
     .yard { width: 100%; height: auto; aspect-ratio: 400 / 260; border-radius: clamp(24px, 3vw, 40px); }
     .mate-top { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .mate-top .ring { width: 74px; } .mate-top .cap { margin: 0; }
+
+    /* Moving drawings (/moving.js). The buttons are plain words, 48px or taller. */
+    .dip svg { width: 100%; height: auto; aspect-ratio: 720 / 216; border-radius: 24px; background: #F5EBD6; margin-top: 14px; } .dip p { font-size: 17px; font-weight: 600; color: var(--mid); margin-top: 10px; }
+    .film svg { width: 100%; height: auto; aspect-ratio: 1000 / 860; border-radius: clamp(24px, 3vw, 40px); }
+    .film-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; margin-top: 14px; border-radius: 20px; background: var(--sand); }
+    .film-steps button { min-height: 52px; border: 0; border-radius: 16px; background: none; font-weight: 700; font-size: 18px; color: var(--mid); cursor: pointer; } .film-steps [aria-pressed=true] { background: var(--depth); color: var(--white); }
+    .film-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 4px; font-size: 16px; color: var(--mid); }
+    button.text-link { min-width: 48px; border: 0; background: none; padding: 0; color: var(--depth); text-decoration: underline; cursor: pointer; }
+    /* The hot week: yellow sky over the drawing, whose sand runs into the next section */
+    .week { background: var(--sun); padding: clamp(64px, 6.4vw, 110px) 0 0; } .week :is(.cap, .hl, .lead) { color: var(--depth); } .week .two { align-items: end; }
+    .days { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 5px; border: 0; border-radius: 20px; background: var(--white); }
+    .days label { position: relative; display: grid; place-items: center; min-height: 52px; border-radius: 16px; font-weight: 700; color: var(--mid); cursor: pointer; } .days input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .days label:has(:checked) { background: var(--depth); color: var(--white); } .days label:has(:focus-visible) { outline: 3px solid var(--ocean); outline-offset: 2px; }
+    .ppm { margin-top: 18px; font-size: 24px; font-weight: 700; color: var(--depth); } .ppm b { font-size: clamp(104px, 12vw, 176px); font-weight: 800; letter-spacing: -.045em; line-height: .84; margin: 0 .05em 0 -.03em; }
+    .week-call { display: inline-block; margin-top: 16px; padding: 12px 18px; border-radius: 16px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; background: #E3F4EC; color: #0B6B4E; }
+    #week[data-tone=wait] .week-call { background: #FCE9E7; color: #B3261E; } #week[data-tone=wait] .ppm b { color: #B3261E; }
+    .week-say { margin-top: 12px; font-size: 19px; font-weight: 600; line-height: 1.35; min-height: 4.05em; color: var(--depth); } .week-foot { display: flex; flex-wrap: wrap; gap: 0 26px; }
+    .week-pool { width: 100%; max-width: none; height: clamp(280px, 24vw, 420px); }
+    .week-care { background: var(--sand); padding: 14px var(--pad) 0; font-size: 16px; text-align: center; color: var(--mid); } .week + .sand { padding-top: clamp(48px, 6vw, 90px); }
 
     /* One pool's own sum, beside what the app knows about it */
     .sum-row { align-items: center; }
@@ -492,9 +511,13 @@
         <label><input type="radio" name="kind" value="chlorine" checked />Chlorine pool</label>
         <label><input type="radio" name="kind" value="salt" />Salt pool</label>
       </fieldset>
-      <div class="verdict" id="verdict" data-tone="wait" aria-live="polite" aria-atomic="true">
-        <p class="call" id="call">Don't swim yet</p>
-        <p class="call-why" id="call-why">Free chlorine is under 1 ppm, so the water is not sanitised.</p>
+      <div class="verdict" id="verdict" data-tone="wait">
+        <div aria-live="polite" aria-atomic="true">
+          <p class="call" id="call">Don't swim yet</p>
+          <p class="call-why" id="call-why">Free chlorine is under 1 ppm, so the water is not sanitised.</p>
+        </div>
+        <!-- Drawn by /moving.js: the swimmers get in only when the call is good. -->
+        <div class="dip" aria-hidden="true"><svg id="dip-pool" viewBox="0 0 720 216"></svg><p id="dip-say">They jump in when the call is good.</p></div>
       </div>
       <div class="dials">
       <div class="dial"><div class="dial-top"><label for="litres">Pool size</label><span class="litres"><input id="litres" type="text" inputmode="numeric" value="50,000" autocomplete="off" aria-describedby="litres-help" /> L</span></div>
@@ -552,6 +575,12 @@
       <div><p class="cap">How it works</p><h2 id="how-title"><span class="nb">Test it.</span> <span class="nb">Fix it.</span> <span class="hl">Prove&nbsp;it.</span></h2>
         <p class="lead">Read your strip, add what it says, and keep the record.</p></div>
       <svg class="yard" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Drawing of a backyard pool from above, with a pool ring, a towel and an umbrella"><rect width="400" height="260" fill="#F5EBD6"/><path d="M118 34h190c34 0 52 22 52 56v78c0 38-20 58-56 58h-92c-26 0-30-26-54-26h-34c-32 0-50-18-50-48V92c0-36 14-58 44-58z" fill="#4DB9CF"/><g fill="none" stroke="#A5E1EB" stroke-width="6" stroke-linecap="round"><path d="M112 78q11-9 22 0t22 0 22 0"/><path d="M212 196q11-9 22 0t22 0 22 0"/><path d="M296 74q9-8 18 0t18 0"/><path d="M98 160q9-8 18 0t18 0"/></g><circle cx="204" cy="118" r="36" fill="none" stroke="#FFD166" stroke-width="21"/><circle cx="204" cy="118" r="36" fill="none" stroke="#0B7799" stroke-width="21" stroke-dasharray="28.27 28.27"/><g transform="rotate(-9 38 214)"><rect x="12" y="176" width="42" height="78" rx="5" fill="#0B7799"/><path d="M12 192h42M12 236h42" stroke="#fff" stroke-width="6"/></g><path d="M44 62L88 62A44 44 0 0 1 75.1 93.1z" fill="#FFD166"/><path d="M44 62L75.1 93.1A44 44 0 0 1 44 106z" fill="#fff"/><path d="M44 62L44 106A44 44 0 0 1 12.9 93.1z" fill="#FFD166"/><path d="M44 62L12.9 93.1A44 44 0 0 1 0 62z" fill="#fff"/><path d="M44 62L0 62A44 44 0 0 1 12.9 30.9z" fill="#FFD166"/><path d="M44 62L12.9 30.9A44 44 0 0 1 44 18z" fill="#fff"/><path d="M44 62L44 18A44 44 0 0 1 75.1 30.9z" fill="#FFD166"/><path d="M44 62L75.1 30.9A44 44 0 0 1 88 62z" fill="#fff"/><circle cx="44" cy="62" r="5" fill="#0B7799"/><g fill="#2F8F6B"><circle cx="386" cy="26" r="26"/><circle cx="398" cy="60" r="20"/><circle cx="352" cy="10" r="18"/><circle cx="392" cy="240" r="24"/></g></svg>
+      <!-- Drawn by /moving.js, which takes the still drawing above away once it is ready. -->
+      <div class="film" id="how-film" hidden>
+        <svg viewBox="0 0 1000 860" role="img" aria-label="Moving drawing. A test strip reads chlorine 0.8 and alkalinity 70, both low, so the call is don't swim yet. Bicarb soda and liquid chlorine go in and get ticked off. The next test is back in range, the call is safe to swim on these readings, and both tests are saved in the record."></svg>
+        <div class="film-steps" role="group" aria-label="Play one part of the drawing"><button type="button" data-step="0">Test it</button><button type="button" data-step="1">Fix it</button><button type="button" data-step="2">Prove it</button></div>
+        <div class="film-foot"><button type="button" class="text-link" data-pause>Play</button><p>Example pool, 50,000 L</p></div>
+      </div>
     </div>
     <ol class="steps">
       <li><span class="num" aria-hidden="true">1</span><div class="phone"><img src="/img/app-test.webp" width="780" height="1688" loading="lazy" alt="The Test screen: read my test strip, scan a pool shop printout, speak the results, or type them" /></div>
@@ -618,6 +647,36 @@
       </div>
     </div>
   </div>
+</section>
+
+<!-- A hot week, drawn by /moving.js. The chlorine figures are an example; the swim
+     call and the amount come from doseCheck.js. Its sand runs into the next section. -->
+<section class="week" id="hot-week" aria-labelledby="week-title">
+  <div class="wrap two">
+    <div>
+      <p class="cap">A hot week</p>
+      <h2 id="week-title">Clear water can still be <span class="hl">short of chlorine</span></h2>
+      <p class="lead">Pick a day. The water looks the same all week. The chlorine doesn't.</p>
+    </div>
+    <form id="week" data-tone="good" aria-labelledby="week-title">
+      <fieldset class="days"><legend class="visually-hidden">Day of the week</legend>
+        <label><input type="radio" name="day" value="0" checked /><span aria-hidden="true">Mon</span><span class="visually-hidden">Monday</span></label>
+        <label><input type="radio" name="day" value="1" /><span aria-hidden="true">Tue</span><span class="visually-hidden">Tuesday</span></label>
+        <label><input type="radio" name="day" value="2" /><span aria-hidden="true">Wed</span><span class="visually-hidden">Wednesday</span></label>
+        <label><input type="radio" name="day" value="3" /><span aria-hidden="true">Thu</span><span class="visually-hidden">Thursday</span></label>
+        <label><input type="radio" name="day" value="4" /><span aria-hidden="true">Fri</span><span class="visually-hidden">Friday</span></label>
+        <label><input type="radio" name="day" value="5" /><span aria-hidden="true">Sat</span><span class="visually-hidden">Saturday</span></label>
+      </fieldset>
+      <div class="week-now" aria-live="polite" aria-atomic="true">
+        <p class="ppm"><span class="visually-hidden">Chlorine </span><b id="week-ppm">3.0</b> ppm <span aria-hidden="true">chlorine</span></p>
+        <p class="week-call" id="week-call">Safe to swim on these readings</p>
+        <p class="week-say" id="week-say">36° and crystal clear.</p>
+      </div>
+      <div class="week-foot"><button type="button" class="text-link" id="week-play">Play the week</button><a class="text-link" href="#dose-check">Try your own numbers</a></div>
+    </form>
+  </div>
+  <svg class="week-pool" id="week-pool" viewBox="0 0 1200 430" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect y="236" width="1200" height="194" fill="#4DB9CF"/></svg>
+  <p class="week-care">Example week, 50,000 L pool. Go by your own test and the product label.</p>
 </section>
 
 <section class="sand" id="backyard" aria-labelledby="backyard-title">
@@ -862,6 +921,7 @@ const menu = document.querySelector('.menu');
 document.addEventListener('click', (e) => { if (menu.open && !e.target.closest('.menu summary')) menu.open = false; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
 </script>
+<script type="module" src="/moving.js"></script>
 <script src="/site-analytics.js" defer></script>
 </body>
 </html>
