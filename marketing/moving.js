@@ -1,9 +1,7 @@
 // The moving drawings on the homepage, from the same parts as the social films.
 //
-//   1. #dip-pool   The swimmers in the dose check. They get in only when the
-//                  app's own swim call is good, and get out when it isn't.
-//   2. #how-film   Test it, fix it, prove it. Plays once when it is first seen.
-//   3. #week-pool  A hot week. The water stays clear while the chlorine drops.
+//   1. #how-film   Test it, fix it, prove it. Plays once when it is first seen.
+//   2. #week-pool  A hot week. The water stays clear while the chlorine drops.
 //
 // Rules: every amount, score and swim call comes from doseCheck.js. Nothing
 // draws while it is off screen or finished. Anything that starts by itself has
@@ -14,7 +12,7 @@ import { doseCheck } from '/tools/lib/doseCheck.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-const C = { sun: '#FFD166', ocean: '#0B7799', depth: '#063B4C', pool: '#4DB9CF', light: '#A5E1EB', white: '#fff', mist: '#EAF6FA', deck: '#F5EBD6', sand: '#F5F1EA', mid: '#4E6671', track: '#DCE9EE', leaf: '#2F8F6B', good: '#0E7D5B', goodBg: '#E3F4EC', bad: '#B3261E', badBg: '#FCE9E7' };
+const C = { sun: '#FFD166', ocean: '#0B7799', depth: '#063B4C', pool: '#4DB9CF', light: '#A5E1EB', white: '#fff', mist: '#EAF6FA', sand: '#F5F1EA', mid: '#4E6671', track: '#DCE9EE', leaf: '#2F8F6B', good: '#0E7D5B', goodBg: '#E3F4EC', bad: '#B3261E', badBg: '#FCE9E7' };
 
 /* ---------- Timing and drawing parts ---------- */
 const TAU = Math.PI * 2;
@@ -111,48 +109,7 @@ function used(name) {
   counted.add(name); window.gtag('event', 'drawing_used', { drawing: name });
 }
 
-/* ---------- 1. The swimmers in the dose check ---------- */
-function dosePool() {
-  const svg = $('dip-pool'); const verdict = $('verdict'); const say = $('dip-say');
-  if (!svg || !verdict) return;
-  const W = 720; const H = 216; const EDGE = 82; const R = 31;
-  const crew = [[86, 104, 150], [218, 232, 172], [352, 366, 144], [486, 500, 174], [624, 622, 148]].map(([dx, x, y]) => ({ dx, x, y, k: 0, wait: 0, hit: 9 }));
-  const good = () => verdict.dataset.tone === 'good';
-  let goal = good() ? 1 : 0; let drift = 0; let busy = 0;
-  const draw = (clock, dt) => {
-    let moving = false; let deckTop = ''; let low = '';
-    crew.forEach((s, i) => {
-      if (s.wait > 0) { s.wait -= dt; moving = true; } else if (s.k !== goal) {
-        s.k = cl(s.k + (goal ? 1 : -1) * dt / 0.5); moving = true;
-        if (s.k === 1) s.hit = 0;
-      }
-      s.hit += dt; if (s.hit < SPLASH) moving = true;
-      const hop = 4 * s.k * (1 - s.k); const inWater = s.k === 1;
-      const x = mix(s.dx, s.x, s.k) + (inWater ? 5 * Math.sin(drift * 1.5 + i) : 0); const y = mix(42, s.y, s.k) - hop * 34 + (inWater ? 4 * Math.sin(drift * 1.8 + i * 2) : 0);
-      const g = `<g transform="translate(${x} ${y}) rotate(${(goal ? 1 : -1) * hop * 40}) scale(${1 + hop * 0.35})">${inWater ? `<circle r="${R + 4}" fill="none" stroke="${C.light}" stroke-width="4"/>` : ''}${swimmer(i, R)}</g>`;
-      if (inWater) low += g; else deckTop += g;
-      low += splash(s.hit, s.x, s.y, 27, 8, i + 2, 0.7);
-    });
-    // The water keeps rocking for a moment after the last one is in, then rests.
-    busy = moving ? 1.6 : Math.max(0, busy - dt); drift += dt * cl(busy);
-    const tapped = taps(dt); if (tapped) busy = Math.max(busy, 0.2);
-    svg.innerHTML = `<rect width="${W}" height="${H}" fill="${C.deck}"/><path d="M-9 ${EDGE}C150 ${EDGE - 10} 270 ${EDGE + 9} 400 ${EDGE}S620 ${EDGE - 9} ${W + 9} ${EDGE + 3}V${H + 9}H-9Z" fill="${C.pool}" stroke="#fff" stroke-width="9"/>${waves([[150, 130, 2], [292, 120, 2], [416, 196, 3], [560, 116, 2], [36, 196, 3], [668, 200, 2]], drift, 5)}${low}${tapped}${deckTop}`;
-    return moving || busy > 0;
-  };
-  const wake = run(svg, draw);
-  const taps = splashOnTap(svg, (x, y) => y > EDGE, 24, wake);
-  const settle = () => {
-    goal = good() ? 1 : 0;
-    say.textContent = goal ? 'In they go. Someone still has to watch them.' : 'They jump in when the call is good.';
-    crew.forEach((s, i) => { s.wait = i * 0.09; if (calm.matches) { s.k = goal; s.wait = 0; s.hit = 9; } });
-    if (calm.matches) draw(0, 0); else wake();
-  };
-  new MutationObserver(() => { if ((good() ? 1 : 0) !== goal) settle(); }).observe(verdict, { attributes: true, attributeFilter: ['data-tone'] });
-  settle(); draw(0, 0);
-  $('check').addEventListener('change', () => used(svg.id));
-}
-
-/* ---------- 2. Test it, fix it, prove it ---------- */
+/* ---------- 1. Test it, fix it, prove it ---------- */
 function howFilm() {
   const box = $('how-film'); if (!box) return;
   const svg = box.querySelector('svg'); const steps = [...box.querySelectorAll('[data-step]')]; const pause = box.querySelector('[data-pause]');
@@ -230,7 +187,7 @@ function howFilm() {
   scene(); label(); box.hidden = false; box.previousElementSibling?.remove();
 }
 
-/* ---------- 3. A hot week ---------- */
+/* ---------- 2. A hot week ---------- */
 function hotWeek() {
   const svg = $('week-pool'); const form = $('week'); if (!svg || !form) return;
   const TOP = [36, 38, 39, 41, 38, 34]; const PPM = [3, 2.4, 1.8, 1.2, 0.8, 2.4];
@@ -297,4 +254,4 @@ function hotWeek() {
 
 // The card widths are measured in Inter Tight, so wait for it (or its fallback).
 const ready = document.fonts?.load ? Promise.race([document.fonts.load('800 40px "Inter Tight"'), new Promise((r) => { setTimeout(r, 1500); })]) : Promise.resolve();
-ready.catch(() => {}).then(() => { for (const start of [dosePool, howFilm, hotWeek]) { try { start(); } catch (e) { console.error(e); } } });
+ready.catch(() => {}).then(() => { for (const start of [howFilm, hotWeek]) { try { start(); } catch (e) { console.error(e); } } });

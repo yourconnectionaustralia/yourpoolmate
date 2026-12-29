@@ -13,7 +13,7 @@ const at = (freeChlor) => doseCheck({ volumeL: 50000, pH: 7.4, freeChlor, alkali
 
 test('the drawings are on the page, with something to see before the script runs', () => {
   assert.match(html, /<script type="module" src="\/moving\.js">/);
-  for (const id of ['dip-pool', 'how-film', 'week-pool', 'week']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ['how-film', 'week-pool', 'week']) assert.ok(html.includes(`id="${id}"`), id);
   for (const [, dep] of js.matchAll(/from '\/(tools\/lib\/[^']+)'/g)) assert.ok(existsSync(new URL(`../../marketing/${dep}`, import.meta.url)), dep);
   assert.ok(html.indexOf('class="yard"') < html.indexOf('id="how-film" hidden'));
 });
@@ -32,10 +32,8 @@ test('the hot week tells the truth: fine until Friday, one dose, fine again', ()
   assert.equal((html.match(/name="day"/g) || []).length, ppm.length);
 });
 
-test('swimmers only get in on a good call, and someone still has to watch them', () => {
-  assert.match(js, /const good = \(\) => verdict\.dataset\.tone === 'good'/);
+test('nobody jumps in on a day the call is not good', () => {
   assert.match(js, /checks\[day\]\.tone !== 'good' \? \[\]/);
-  assert.match(js, /Someone still has to watch them/);
 });
 
 test('whatever plays by itself can be paused, and stays still when asked', () => {

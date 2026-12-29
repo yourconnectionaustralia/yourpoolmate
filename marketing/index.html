@@ -344,11 +344,11 @@
     input[type=range]::-moz-range-track { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #D5E3E9 var(--a, 0%), #7CC4AA var(--a, 0%) var(--b, 0%), #D5E3E9 var(--b, 0%)); }
     input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; margin-top: -12px; border-radius: 50%; background: var(--ocean); border: 5px solid var(--white); box-shadow: 0 0 0 2px var(--ocean); }
     input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--ocean); border: 5px solid var(--white); box-shadow: 0 0 0 2px var(--ocean); }
-    .verdict { grid-area: 1 / 2 / 3 / 2; align-self: start; }
+    .verdict { grid-area: 1 / 2; align-self: start; }
     .call { font-size: clamp(38px, 4.4vw, 60px); font-weight: 800; letter-spacing: -.02em; line-height: .95; color: var(--depth); }
     .verdict[data-tone=good] .call { color: var(--green); } .verdict[data-tone=wait] .call { color: var(--red); }
     .call-why { font-size: 18px; line-height: 1.4; margin-top: 10px; min-height: 2.8em; }
-    .answer { grid-area: 3 / 2; margin-top: 18px; }
+    .answer { grid-area: 2 / 2 / 4 / 2; margin-top: 18px; }
     .doses { list-style: none; border-radius: 28px; background: var(--mist); padding: 6px 22px; }
     .doses li { padding: 18px 0; } .doses li + li { border-top: 1px solid rgba(6,59,76,.14); }
     .doses .what { display: block; font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--depth); }
@@ -364,7 +364,6 @@
     .mate-top { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .mate-top .ring { width: 74px; } .mate-top .cap { margin: 0; }
 
     /* Moving drawings (/moving.js). The buttons are plain words, 48px or taller. */
-    .dip svg { width: 100%; height: auto; aspect-ratio: 720 / 216; border-radius: 24px; background: #F5EBD6; margin-top: 14px; } .dip p { font-size: 17px; font-weight: 600; color: var(--mid); margin-top: 10px; }
     .film svg { width: 100%; height: auto; aspect-ratio: 1000 / 860; border-radius: clamp(24px, 3vw, 40px); }
     .film-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; margin-top: 14px; border-radius: 20px; background: var(--sand); }
     .film-steps button { min-height: 52px; border: 0; border-radius: 16px; background: none; font-weight: 700; font-size: 18px; color: var(--mid); cursor: pointer; } .film-steps [aria-pressed=true] { background: var(--depth); color: var(--white); }
@@ -511,13 +510,9 @@
         <label><input type="radio" name="kind" value="chlorine" checked />Chlorine pool</label>
         <label><input type="radio" name="kind" value="salt" />Salt pool</label>
       </fieldset>
-      <div class="verdict" id="verdict" data-tone="wait">
-        <div aria-live="polite" aria-atomic="true">
-          <p class="call" id="call">Don't swim yet</p>
-          <p class="call-why" id="call-why">Free chlorine is under 1 ppm, so the water is not sanitised.</p>
-        </div>
-        <!-- Drawn by /moving.js: the swimmers get in only when the call is good. -->
-        <div class="dip" aria-hidden="true"><svg id="dip-pool" viewBox="0 0 720 216"></svg><p id="dip-say">They jump in when the call is good.</p></div>
+      <div class="verdict" id="verdict" data-tone="wait" aria-live="polite" aria-atomic="true">
+        <p class="call" id="call">Don't swim yet</p>
+        <p class="call-why" id="call-why">Free chlorine is under 1 ppm, so the water is not sanitised.</p>
       </div>
       <div class="dials">
       <div class="dial"><div class="dial-top"><label for="litres">Pool size</label><span class="litres"><input id="litres" type="text" inputmode="numeric" value="50,000" autocomplete="off" aria-describedby="litres-help" /> L</span></div>
