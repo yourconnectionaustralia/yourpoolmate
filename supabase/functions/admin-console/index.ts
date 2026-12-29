@@ -24,6 +24,9 @@
 // SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, STRIPE_SECRET_KEY,
 // RESEND_API_KEY, EMAIL_ALLOWLIST, LIFECYCLE_CRON_SECRET (or UNSUBSCRIBE_SECRET).
 // Optional: ADMIN_MODEL (default claude-opus-5-5).
+// Website and social numbers (each part shows set-up steps until its key is in):
+// GA4_SERVICE_ACCOUNT (the JSON key file), BUFFER_API_KEY, and GA4_PROPERTY_ID
+// only if the Analytics property ever changes.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import {
@@ -34,6 +37,10 @@ import {
 import { EDM_SCHEMA, edmPayload, normaliseDraft, renderEdm } from "../_shared/admin-email.js"
 import { EDM_SYSTEM, IDEAS_SYSTEM } from "../_shared/admin-context.js"
 import { FROM_ADDRESS, REPLY_TO } from "../_shared/lifecycle-rules.js"
+import {
+  cleanPeriod, loadSocial, loadWeb, marketingBrief, matchVisits, periodFor, shapeAttention, shapePath, shapeSignups,
+} from "../_shared/admin-marketing.js"
+import { nextStep, weeklyNumbers } from "../_shared/owner-weekly-report.js"
 
 // deno-lint-ignore no-explicit-any
 type Db = any
@@ -242,7 +249,7 @@ async function callClaude(opts: {
 
 // ─── Data loading ────────────────────────────────────────────
 
-async function loadMembers(db: Db) {
+async function loadUsers(db: Db): Promise<Json[]> {
   const users: Json[] = []
   for (let page = 1; page <= 20; page++) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 })
@@ -250,11 +257,76 @@ async function loadMembers(db: Db) {
     users.push(...(data?.users ?? []))
     if ((data?.users ?? []).length < 1000) break
   }
+  return users
+}
+
+async function loadMembers(db: Db) {
+  const [users, owner] = await Promise.all([loadUsers(db), ownerAdmin(db)])
   const { data: profiles, error } = await db
     .from("user_profiles")
-    .select("id, is_premium, trial_ends_at, plan, subscription_status, premium_since, founding_member, signup_rank, first_name, postcode")
+    .select("id, is_premium, trial_ends_at, plan, subscription_status, premium_since, founding_member, signup_rank, first_name, postcode, stripe_customer_id")
   if (error) throw new HttpError(500, "DB", error.message)
-  return joinMembers(users, profiles ?? [], new Date())
+  return joinMembers(users, profiles ?? [], new Date(), owner?.email ?? null)
+}
+
+// Supabase hands back 1,000 rows at a time at most, so read page by page.
+async function allRows(db: Db, table: string, columns: string, since: string | null = null): Promise<Json[]> {
+  const rows: Json[] = []
+  for (let page = 0; page < 50; page++) {
+    let q = db.from(table).select(columns).order("id").range(page * 1000, page * 1000 + 999)
+    if (since) q = q.gte("created_at", since)
+    const { data, error } = await q
+    if (error) throw new HttpError(500, "DB", error.message)
+    rows.push(...(data ?? []))
+    if ((data ?? []).length < 1000) break
+  }
+  return rows
+}
+
+// ─── Website and social ──────────────────────────────────────
+
+// Buffer allows about 2,000 requests a month and its numbers change once a
+// day; Analytics is a few hours behind. So keep an answer for a while.
+const MARKETING_KEEP_MS = 15 * 60 * 1000
+const marketingKept = new Map<number, { at: number; web: Json; social: Json }>()
+
+async function marketingSources(days: number, fresh = false) {
+  const kept = marketingKept.get(days)
+  if (!fresh && kept && Date.now() - kept.at < MARKETING_KEEP_MS) return kept
+  const [web, social]: Json[] = await Promise.all([
+    loadWeb({ serviceAccount: Deno.env.get("GA4_SERVICE_ACCOUNT"), propertyId: (Deno.env.get("GA4_PROPERTY_ID") ?? "").trim() || undefined, days }),
+    loadSocial({ key: Deno.env.get("BUFFER_API_KEY"), days }),
+  ])
+  matchVisits(social, web)
+  const out = { at: Date.now(), web, social }
+  // A problem James is about to fix shouldn't stick around.
+  if (web.configured && social.configured && !web.error && !social.error) marketingKept.set(days, out)
+  return out
+}
+
+async function marketing(db: Db, b: Json) {
+  const days = cleanPeriod(b.days)
+  const now = new Date()
+  const period = periodFor(days, now)
+  const [{ web, social }, users, tests, profiles, owner] = await Promise.all([
+    marketingSources(days, b.fresh === true),
+    loadUsers(db),
+    allRows(db, "water_tests", "id, user_id, created_at"),
+    allRows(db, "user_profiles", "id, is_premium, premium_since, stripe_customer_id, trial_ends_at"),
+    ownerAdmin(db),
+  ])
+  const ownerEmail = owner?.email ?? null
+  const signups = shapeSignups({ users, tests, profiles, ownerEmail, period })
+  return {
+    generated_at: now.toISOString(),
+    days,
+    next_step: nextStep(weeklyNumbers({ users, profiles, tests, ownerEmail, now })),
+    web,
+    social,
+    signups,
+    path: shapePath({ web, social, signups }),
+    attention: shapeAttention({ web, social, now }),
+  }
 }
 
 async function stripeOverview() {
@@ -352,27 +424,28 @@ async function emailStats(db: Db) {
   }
 }
 
-async function usageStats(db: Db) {
+// Real members only: James's own testing would drown out everyone else.
+async function usageStats(db: Db, members: Json[]) {
+  const real = new Set(members.filter((m) => m.is_real).map((m) => m.id))
   const since30 = new Date(Date.now() - 30 * DAY).toISOString()
-  const since7 = new Date(Date.now() - 7 * DAY).toISOString()
-  const [tests30, tests7, chats30, ocr30, pools, testUsers] = await Promise.all([
-    db.from("water_tests").select("id", { count: "exact", head: true }).gte("created_at", since30),
-    db.from("water_tests").select("id", { count: "exact", head: true }).gte("created_at", since7),
-    db.from("chat_messages").select("id", { count: "exact", head: true }).eq("role", "user").gte("created_at", since30),
-    db.from("ocr_calls").select("status").gte("created_at", since30).limit(5000),
-    db.from("pool_profiles").select("id", { count: "exact", head: true }),
-    db.from("water_tests").select("user_id").gte("created_at", since30).limit(10000),
-  ])
+  const since7 = Date.now() - 7 * DAY
+  const theirs = (rows: Json[]) => rows.filter((r) => real.has(r.user_id))
+  const [tests, chats, reads, pools] = (await Promise.all([
+    allRows(db, "water_tests", "id, user_id, created_at", since30),
+    allRows(db, "chat_messages", "id, user_id, role", since30),
+    allRows(db, "ocr_calls", "id, user_id, status", since30),
+    allRows(db, "pool_profiles", "id, user_id"),
+  ])).map(theirs)
   const ocrByStatus: Record<string, number> = {}
-  for (const r of ocr30.data ?? []) ocrByStatus[r.status ?? "unknown"] = (ocrByStatus[r.status ?? "unknown"] ?? 0) + 1
+  for (const r of reads) ocrByStatus[r.status ?? "unknown"] = (ocrByStatus[r.status ?? "unknown"] ?? 0) + 1
   return {
-    tests_7_days: tests7.count ?? 0,
-    tests_30_days: tests30.count ?? 0,
-    active_testers_30_days: new Set((testUsers.data ?? []).map((r: Json) => r.user_id)).size,
-    ask_mate_questions_30_days: chats30.count ?? 0,
-    strip_reads_30_days: (ocr30.data ?? []).length,
+    tests_7_days: tests.filter((t) => Date.parse(t.created_at) >= since7).length,
+    tests_30_days: tests.length,
+    active_testers_30_days: new Set(tests.map((r) => r.user_id)).size,
+    ask_mate_questions_30_days: chats.filter((c) => c.role === "user").length,
+    strip_reads_30_days: reads.length,
     strip_reads_by_status: ocrByStatus,
-    pools: pools.count ?? 0,
+    pools: pools.length,
   }
 }
 
@@ -424,7 +497,7 @@ async function feedbackItems(db: Db) {
 
 function liveNumbers(members: Json[], usage: Json) {
   const s = summariseMembers(members, new Date())
-  return `Live numbers (${new Date().toISOString().slice(0, 10)}): ${s.total} members (${s.last_30_days} joined in the last 30 days), ${s.active_trials} in trial, ${s.paid_total} paid (${s.paid_lifetime} founding lifetime, ${s.paid_annual} annual), ${s.trials_ended_unpaid} trials ended without paying, ${s.churned} churned. Last 30 days: ${usage.tests_30_days} water tests from ${usage.active_testers_30_days} members, ${usage.ask_mate_questions_30_days} Ask Mate questions, ${usage.strip_reads_30_days} strip reads. Note: many members are James's own test accounts.`
+  return `Live numbers (${new Date().toISOString().slice(0, 10)}): ${s.total} members (${s.last_30_days} joined in the last 30 days), ${s.active_trials} in trial, ${s.paid_total} paid (${s.paid_lifetime} founding lifetime, ${s.paid_annual} annual), ${s.given_free} given free access, ${s.trials_ended_unpaid} trials ended without paying, ${s.churned} churned. Last 30 days: ${usage.tests_30_days} water tests from ${usage.active_testers_30_days} members, ${usage.ask_mate_questions_30_days} Ask Mate questions, ${usage.strip_reads_30_days} strip reads. James's own test accounts are left out.`
 }
 
 // ─── Actions ─────────────────────────────────────────────────
@@ -432,7 +505,7 @@ function liveNumbers(members: Json[], usage: Json) {
 async function overview(db: Db) {
   const members = await loadMembers(db)
   const [stripe, resend, email, usage, security, feedback] = await Promise.all([
-    stripeOverview(), resendOverview(), emailStats(db), usageStats(db), securityOverview(db), feedbackItems(db),
+    stripeOverview(), resendOverview(), emailStats(db), usageStats(db, members), securityOverview(db), feedbackItems(db),
   ])
   return {
     generated_at: new Date().toISOString(),
@@ -697,13 +770,15 @@ async function chatSend(db: Db, b: Json) {
     .limit(200)
   await db.from("admin_chat_messages").insert({ conversation_id: convId, role: "user", content: message })
 
-  const [members, usage, ideas] = await Promise.all([
-    loadMembers(db),
-    usageStats(db),
+  const members = await loadMembers(db)
+  const [usage, sources, ideas] = await Promise.all([
+    usageStats(db, members),
+    marketingSources(28),
     db.from("admin_ideas").select("title, status").order("updated_at", { ascending: false }).limit(40),
   ])
   const ideaLines = (ideas.data ?? []).map((i: Json) => `- ${i.title} (${i.status})`).join("\n")
-  const live = `${liveNumbers(members, usage)}\n\nIdeas James has already saved:\n${ideaLines || "(none yet)"}`
+  const brief = marketingBrief({ days: 28, ...sources })
+  const live = `${liveNumbers(members, usage)}${brief ? `\n${brief}` : ""}\n\nIdeas James has already saved:\n${ideaLines || "(none yet)"}`
 
   const turns = [...(history ?? []), { role: "user", content: message }].map((m: Json) => ({ role: m.role, content: m.content }))
   const reply = await callClaude({ system: IDEAS_SYSTEM, live, messages: turns, effort: "medium" })
@@ -768,6 +843,7 @@ Deno.serve(async (req: Request) => {
     switch (action) {
       case "whoami": return json({ email: admin.email, device: device.name })
       case "overview": return json(await overview(db))
+      case "marketing": return json(await marketing(db, body))
       case "feedback_list": return json({ items: await feedbackItems(db) })
       case "feedback_update": return json(await feedbackUpdate(db, body))
       case "edm_generate": return json(await edmGenerate(db, body))

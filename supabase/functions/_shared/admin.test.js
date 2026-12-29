@@ -39,15 +39,15 @@ test("memberState", () => {
 })
 
 const users = [
-  { id: "a", email: "a@x.com", created_at: ago(2) },
-  { id: "b", email: "b@x.com", created_at: ago(20) },
-  { id: "c", email: "c@x.com", created_at: ago(60) },
+  { id: "a", email: "a@x.com", created_at: ago(2), email_confirmed_at: ago(2), user_metadata: { signup_source: { source: "facebook", campaign: "post-7" } } },
+  { id: "b", email: "b@x.com", created_at: ago(20), email_confirmed_at: ago(20) },
+  { id: "c", email: "c@x.com", created_at: ago(60), email_confirmed_at: ago(60) },
   { id: "d", email: null, is_anonymous: true, created_at: ago(1) },
-  { id: "e", email: "yourconnectionaustralia@gmail.com", created_at: ago(200) },
+  { id: "e", email: "yourconnectionaustralia@gmail.com", created_at: ago(200), email_confirmed_at: ago(200) },
 ]
 const profiles = [
   { id: "a", is_premium: false, trial_ends_at: ahead(28), first_name: "Ann" },
-  { id: "b", is_premium: true, plan: "founding_lifetime" },
+  { id: "b", is_premium: true, plan: "founding_lifetime", stripe_customer_id: "cus_1" },
   { id: "c", is_premium: false, trial_ends_at: ago(30) },
   { id: "e", is_premium: false, trial_ends_at: ago(100) },
 ]
@@ -55,16 +55,41 @@ const profiles = [
 test("summariseMembers counts real members only", () => {
   const m = joinMembers(users, profiles, NOW)
   const s = summariseMembers(m, NOW)
-  assert.equal(s.total, 4)
+  assert.equal(s.total, 3)
   assert.equal(s.anonymous, 1)
+  assert.equal(s.left_out, 1)
   assert.equal(s.last_7_days, 1)
   assert.equal(s.last_30_days, 2)
   assert.equal(s.active_trials, 1)
   assert.equal(s.paid_lifetime, 1)
-  assert.equal(s.trials_ended_unpaid, 2)
-  assert.equal(s.conversion_rate, 1 / 3)
+  assert.equal(s.trials_ended_unpaid, 1)
+  assert.equal(s.conversion_rate, 1 / 2)
   assert.equal(s.signups_by_day.length, 90)
   assert.equal(s.signups_by_day.reduce((n, d) => n + d.count, 0), 3)
+})
+
+test("James's own and unconfirmed accounts stay listed but aren't counted", () => {
+  const more = [
+    ...users,
+    { id: "f", email: "owner+test@x.com", created_at: ago(1), email_confirmed_at: ago(1) },
+    { id: "g", email: "typo@x.com", created_at: ago(1) },
+  ]
+  const m = joinMembers(more, profiles, NOW, "owner@x.com")
+  assert.equal(m.length, 7)
+  assert.deepEqual(m.filter((x) => x.is_real).map((x) => x.id), ["a", "b", "c"])
+  assert.equal(m.find((x) => x.id === "a").came_from, "Facebook, campaign post-7")
+  assert.equal(summariseMembers(m, NOW).left_out, 3)
+})
+
+test("free access isn't counted as a payment", () => {
+  const given = profiles.map((p) => (p.id === "b" ? { ...p, stripe_customer_id: null } : p))
+  const s = summariseMembers(joinMembers(users, given, NOW), NOW)
+  // A one-off payment with no Stripe customer still counts, by its purchase date.
+  const oneOff = given.map((p) => (p.id === "b" ? { ...p, premium_since: ago(3) } : p))
+  assert.equal(summariseMembers(joinMembers(users, oneOff, NOW), NOW).paid_total, 1)
+  assert.equal(s.paid_total, 0)
+  assert.equal(s.given_free, 1)
+  assert.equal(s.conversion_rate, 0)
 })
 
 test("pickAudience honours opt-outs and the allowlist", () => {

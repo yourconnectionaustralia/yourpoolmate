@@ -18,6 +18,7 @@ struct Overview: Decodable {
 struct MemberSummary: Decodable {
     let total: Int
     let anonymous: Int
+    let leftOut: Int?
     let last7Days: Int
     let last30Days: Int
     let activeTrials: Int
@@ -25,6 +26,7 @@ struct MemberSummary: Decodable {
     let paidLifetime: Int
     let paidAnnual: Int
     let paidTotal: Int
+    let givenFree: Int?
     let churned: Int
     let conversionRate: Double?
     let signupsByDay: [DayCount]
@@ -52,7 +54,13 @@ struct Member: Decodable, Identifiable, Hashable {
     let trialEndsAt: String?
     let subscriptionStatus: String?
     let state: String
+    let isReal: Bool?
+    let cameFrom: String?
 
+    /// Counts towards the numbers: not a guest and not one of James's own accounts.
+    var counts: Bool { isReal ?? !isAnonymous }
+    var trialEnds: Date? { state == "trial" ? trialEndsAt.flatMap(DateFormat.iso) : nil }
+    var trialEndsSort: Date { trialEnds ?? .distantFuture }
     var created: Date { DateFormat.iso(createdAt) ?? .distantPast }
     var lastSeen: Date? { lastSignInAt.flatMap(DateFormat.iso) }
 }

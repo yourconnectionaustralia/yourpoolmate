@@ -10,14 +10,20 @@ struct YPMAdminApp: App {
         WindowGroup("Your Pool Mate Admin") {
             RootView()
                 .environmentObject(state)
-                .frame(minWidth: 1040, minHeight: 680)
+                .frame(minWidth: 1040, minHeight: SelfTest.height ?? 680)
                 .task { await state.start() }
         }
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(after: .toolbar) {
-                Button("Refresh") { Task { await state.refresh() } }
+                Button("Refresh") { Task { await state.refresh(fresh: true) } }
                     .keyboardShortcut("r", modifiers: .command)
+            }
+            CommandMenu("Go") {
+                ForEach(Array(Section.allCases.enumerated()), id: \.element) { i, s in
+                    Button(s.rawValue) { state.section = s }
+                        .keyboardShortcut(KeyEquivalent(Character("\((i + 1) % 10)")), modifiers: .command)
+                }
             }
         }
     }
@@ -34,17 +40,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 enum Section: String, CaseIterable, Identifiable {
     case dashboard = "Dashboard"
+    case website = "Website"
+    case social = "Social"
     case members = "Sign-ups"
     case revenue = "Revenue"
-    case emails = "Emails sent"
-    case security = "Security"
     case edm = "EDM composer"
+    case emails = "Emails sent"
     case feedback = "Feedback"
     case ideas = "Ideas"
+    case security = "Security"
     var id: String { rawValue }
+
+    static let groups: [(title: String?, items: [Section])] = [
+        (nil, [.dashboard]),
+        ("Growth", [.website, .social, .members, .revenue]),
+        ("Members", [.edm, .emails, .feedback]),
+        ("Back office", [.ideas, .security]),
+    ]
+    /// The name the back end uses.
+    var key: String { String(describing: self) }
     var icon: String {
         switch self {
         case .dashboard: return "gauge.with.dots.needle.33percent"
+        case .website: return "globe"
+        case .social: return "hand.thumbsup"
         case .members: return "person.2"
         case .revenue: return "dollarsign.circle"
         case .emails: return "envelope"
@@ -71,10 +90,28 @@ final class AppState: ObservableObject {
     @Published var loading = false
     @Published var error: String?
     @Published var section: Section = .dashboard
+    @Published var marketing: Marketing?
+    @Published var marketingLoading = false
+    @Published var marketingError: String?
+    /// Days covered by the website and social numbers.
+    @Published var days: Int = {
+        let saved = UserDefaults.standard.integer(forKey: "days")
+        return [7, 28, 90].contains(saved) ? saved : 28
+    }() {
+        didSet {
+            guard days != oldValue else { return }
+            UserDefaults.standard.set(days, forKey: "days")
+            Task { await loadMarketing() }
+        }
+    }
+    private var timer: Task<Void, Never>?
 
     func start() async {
         if SelfTest.on {
+            if SelfTest.dark { NSApp.appearance = NSAppearance(named: .darkAqua) }
             pairing = .paired(email: "self-test", device: "self-test")
+            await refresh()
+            error = nil
             for s in Section.allCases {
                 try? await Task.sleep(nanoseconds: 600_000_000)
                 SelfTest.log("click \(s.rawValue)")
@@ -88,7 +125,23 @@ final class AppState: ObservableObject {
             return
         }
         await checkPairing()
-        if case .paired = pairing { await refresh() }
+        if case .paired = pairing { await refresh(); keepFresh() }
+    }
+
+    /// Left open on a desk, the numbers keep up by themselves. Website and
+    /// social change slowly and Buffer limits requests, so those go easy.
+    private func keepFresh() {
+        timer?.cancel()
+        timer = Task { [weak self] in
+            var turns = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15 * 60))
+                guard let self, !Task.isCancelled, case .paired = self.pairing else { return }
+                turns += 1
+                await self.loadOverview(quietly: true)
+                if turns % 12 == 0 { await self.loadMarketing() }
+            }
+        }
     }
 
     func checkPairing() async {
@@ -129,21 +182,48 @@ final class AppState: ObservableObject {
         }
     }
 
-    func refresh() async {
-        guard case .paired = pairing else { return }
+    /// `fresh` skips the server's 15-minute memory of website and social numbers.
+    func refresh(fresh: Bool = false) async {
+        async let a: Void = loadOverview()
+        async let b: Void = loadMarketing(fresh: fresh)
+        _ = await (a, b)
+    }
+
+    private func loadOverview(quietly: Bool = false) async {
+        guard case .paired = pairing, !loading else { return }
         loading = true
         defer { loading = false }
         do {
             overview = try await API.call("overview", as: Overview.self)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            if !quietly { self.error = error.localizedDescription }
         }
+    }
+
+    func loadMarketing(fresh: Bool = false) async {
+        guard case .paired = pairing else { return }
+        let wanted = days
+        marketingLoading = true
+        do {
+            let m = try await API.call("marketing", ["days": wanted, "fresh": fresh], as: Marketing.self)
+            guard wanted == days else { return } // the period changed while this was on its way
+            marketing = m
+            marketingError = nil
+        } catch {
+            guard wanted == days else { return }
+            marketingError = (error as? APIError)?.code == "UNKNOWN_ACTION"
+                ? "The back end hasn't been updated yet, so there are no website or social numbers to show."
+                : error.localizedDescription
+        }
+        marketingLoading = false
     }
 
     func unpair() {
         Keychain.delete()
+        timer?.cancel()
         overview = nil
+        marketing = nil
         pairing = .unpaired
     }
 }
@@ -173,10 +253,14 @@ struct MainView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(Section.allCases) { s in
-                            SidebarRow(section: s, selected: state.section == s,
-                                       badge: s == .feedback ? (state.overview?.feedbackOpen ?? 0) : 0) {
-                                state.section = s
+                        ForEach(Section.groups, id: \.items) { group in
+                            if let title = group.title {
+                                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                    .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 2)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            ForEach(group.items) { s in
+                                SidebarRow(section: s, selected: state.section == s, badge: badge(s)) { state.section = s }
                             }
                         }
                     }
@@ -192,14 +276,14 @@ struct MainView: View {
             Divider()
 
             detail
-                .id(state.section)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { SelfTest.log("shown \(state.section.rawValue)") }
+                .id(state.section)
         }
         .toolbar {
             ToolbarItem {
-                Button { Task { await state.refresh() } } label: {
-                    if state.loading { ProgressView().controlSize(.small) } else { Label("Refresh", systemImage: "arrow.clockwise") }
+                Button { Task { await state.refresh(fresh: true) } } label: {
+                    if state.loading || state.marketingLoading { ProgressView().controlSize(.small) } else { Label("Refresh", systemImage: "arrow.clockwise") }
                 }
                 .help("Refresh (⌘R)")
             }
@@ -210,9 +294,20 @@ struct MainView: View {
         } message: { Text(state.error ?? "") }
     }
 
+    private func badge(_ s: Section) -> Int {
+        switch s {
+        case .feedback: return state.overview?.feedbackOpen ?? 0
+        case .website, .social:
+            return state.marketing?.attention.filter { $0.level != "info" && $0.section == s.key }.count ?? 0
+        default: return 0
+        }
+    }
+
     @ViewBuilder private var detail: some View {
         switch state.section {
         case .dashboard: DashboardView()
+        case .website: WebsiteView()
+        case .social: SocialView()
         case .members: MembersView()
         case .revenue: RevenueView()
         case .emails: EmailsView()
@@ -246,7 +341,7 @@ struct SidebarRow: View {
             .frame(height: 34)
             .contentShape(Rectangle())
             .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Brand.ocean : Color.clear))
+            .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Brand.oceanFill : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(section.rawValue)
@@ -259,6 +354,13 @@ struct SidebarRow: View {
 enum SelfTest {
     static let logPath = ProcessInfo.processInfo.environment["YPM_SELFTEST_LOG"]
     static var on: Bool { logPath != nil }
+    /// Taller than the screen, so a picture shows a whole page.
+    static let height = ProcessInfo.processInfo.environment["YPM_SELFTEST_HEIGHT"].flatMap(Double.init).map { CGFloat($0) }
+    static let dark = ProcessInfo.processInfo.environment["YPM_SELFTEST_DARK"] != nil
+    /// Made-up numbers to draw the screens with: YPM_SELFTEST_DATA=<folder of action.json files>.
+    static func sample(_ action: String) -> Data? {
+        ProcessInfo.processInfo.environment["YPM_SELFTEST_DATA"].flatMap { FileManager.default.contents(atPath: "\($0)/\(action).json") }
+    }
     @MainActor static func snapshot(_ name: String) {
         guard let path = logPath, let view = NSApp.windows.first(where: { $0.isVisible })?.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }

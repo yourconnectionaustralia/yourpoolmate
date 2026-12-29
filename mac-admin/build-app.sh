@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 APP_NAME="Your Pool Mate Admin"
 BUNDLE_ID="au.com.yourpoolmate.admin"
-VERSION="1.0.0"
+VERSION="1.1.0"
 OUT="build/${APP_NAME}.app"
 
 swift build -c release
@@ -28,7 +28,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>YPMAdmin</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>

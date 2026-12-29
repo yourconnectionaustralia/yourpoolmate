@@ -1,74 +1,7 @@
 import SwiftUI
 import Charts
 
-private let grid = [GridItem(.adaptive(minimum: 190), spacing: 12)]
-
-struct DashboardView: View {
-    @EnvironmentObject var state: AppState
-
-    var body: some View {
-        NeedsOverview { o in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    LazyVGrid(columns: grid, spacing: 12) {
-                        StatTile(title: "Members", value: "\(o.members.total)", detail: "\(o.members.last7Days) this week · \(o.members.last30Days) this month")
-                        StatTile(title: "Paying", value: "\(o.members.paidTotal)", detail: "\(o.members.paidLifetime) founding · \(o.members.paidAnnual) annual")
-                        StatTile(title: "In trial", value: "\(o.members.activeTrials)", detail: "\(o.members.trialsEndedUnpaid) ended without paying")
-                        StatTile(title: "Trial to paid", value: o.members.conversionRate.map { "\(Int(($0 * 100).rounded()))%" } ?? "—", detail: "of trials that have finished")
-                        StatTile(title: "Revenue, 30 days", value: money(o.stripe.gross30, o.stripe.currency), detail: o.stripe.error ?? "Stripe \(o.stripe.mode) mode · net \(money(o.stripe.net30, o.stripe.currency))", tint: o.stripe.mode == "live" ? .green : .orange)
-                        StatTile(title: "Emails sent, 30 days", value: "\(o.email.sent30Days)", detail: o.email.failed30Days > 0 ? "\(o.email.failed30Days) failed" : "none failed", tint: o.email.failed30Days > 0 ? .red : Brand.ocean)
-                        StatTile(title: "Water tests, 30 days", value: "\(o.usage.tests30Days)", detail: "from \(o.usage.activeTesters30Days) members · \(o.usage.tests7Days) this week")
-                        StatTile(title: "Open feedback", value: "\(o.feedbackOpen)", detail: "new or in progress", tint: o.feedbackOpen > 0 ? .orange : Brand.ocean)
-                    }
-
-                    Card(title: "Sign-ups, last 90 days") { SignupChart(days: o.members.signupsByDay) }
-
-                    HStack(alignment: .top, spacing: 12) {
-                        Card(title: "Needs a look") {
-                            if o.problems.isEmpty {
-                                Label("Nothing failing right now", systemImage: "checkmark.circle").foregroundStyle(.green)
-                            } else {
-                                ForEach(o.problems.prefix(8)) { p in
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(p.what).font(.callout.weight(.medium))
-                                        if let d = p.detail { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-                                        Text(DateFormat.relative(p.when)).font(.caption2).foregroundStyle(.tertiary)
-                                    }
-                                    Divider()
-                                }
-                            }
-                        }
-                        Card(title: "Security") {
-                            SecuritySummary(security: o.security)
-                            Button("Open Security") { state.section = .security }.buttonStyle(.link)
-                        }
-                    }
-
-                    HStack(alignment: .top, spacing: 12) {
-                        Card(title: "Newest members") {
-                            ForEach(o.memberList.filter { !$0.isAnonymous }.prefix(6)) { m in
-                                HStack {
-                                    Text(m.email ?? "—").lineLimit(1)
-                                    Spacer()
-                                    Text(stateLabel(m.state)).font(.caption).foregroundStyle(.secondary)
-                                    Text(m.created.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
-                                }
-                            }
-                        }
-                        Card(title: "Product use, 30 days") {
-                            LabeledContent("Ask Mate questions", value: "\(o.usage.askMateQuestions30Days)")
-                            LabeledContent("Strip and printout reads", value: "\(o.usage.stripReads30Days)")
-                            LabeledContent("Pools set up", value: "\(o.usage.pools)")
-                            LabeledContent("Guest (anonymous) accounts", value: "\(o.members.anonymous)")
-                        }
-                    }
-                }
-                .pagePadding()
-            }
-            .navigationTitle("Dashboard")
-        }
-    }
-}
+let tileGrid = [GridItem(.adaptive(minimum: 145), spacing: 12)]
 
 struct SignupChart: View {
     let days: [DayCount]
@@ -81,7 +14,7 @@ struct SignupChart: View {
             }
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
             .frame(height: 160)
-            Text("\(total) sign-ups in 90 days (guests excluded)").font(.caption).foregroundStyle(.secondary)
+            Text("\(total) sign-ups in 90 days (guests and your own accounts left out)").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -107,23 +40,26 @@ struct SecuritySummary: View {
 
 struct MembersView: View {
     @State private var search = ""
-    @State private var showGuests = false
+    @State private var showAll = false
     @State private var sort = [KeyPathComparator(\Member.created, order: .reverse)]
 
     var body: some View {
         NeedsOverview { o in
             let rows = o.memberList
-                .filter { showGuests || !$0.isAnonymous }
+                .filter { showAll || $0.counts }
                 .filter { search.isEmpty || ($0.email ?? "").localizedCaseInsensitiveContains(search) || ($0.postcode ?? "").contains(search) }
                 .sorted(using: sort)
             VStack(alignment: .leading, spacing: 0) {
                 Card(title: "Sign-ups by day") { SignupChart(days: o.members.signupsByDay) }.pagePadding()
                 Table(rows, sortOrder: $sort) {
-                    TableColumn("Email") { m in Text(m.email ?? "Guest").textSelection(.enabled) }
+                    TableColumn("Email") { m in Text(m.email ?? "Guest").textSelection(.enabled).help(m.email ?? "") }
+                        .width(min: 170, ideal: 220)
                     TableColumn("Signed up", value: \.created) { m in Text(m.created.formatted(date: .abbreviated, time: .shortened)) }
                         .width(min: 140, ideal: 160)
                     TableColumn("Status") { m in Text(stateLabel(m.state)) }.width(min: 110, ideal: 130)
-                    TableColumn("#") { m in Text(m.signupRank.map(String.init) ?? "") }.width(40)
+                    TableColumn("Trial ends", value: \.trialEndsSort) { m in Text(m.trialEnds?.formatted(date: .abbreviated, time: .omitted) ?? "") }
+                        .width(min: 90, ideal: 100)
+                    TableColumn("Came from") { m in Text(m.cameFrom ?? "").help(m.cameFrom ?? "") }.width(min: 100, ideal: 150)
                     TableColumn("Postcode") { m in Text(m.postcode ?? "") }.width(70)
                     TableColumn("Sign-in") { m in Text(m.provider ?? "") }.width(80)
                     TableColumn("Last seen") { m in Text(m.lastSeen?.formatted(.relative(presentation: .named)) ?? "never") }
@@ -131,7 +67,7 @@ struct MembersView: View {
                 }
             }
             .searchable(text: $search, prompt: "Email or postcode")
-            .toolbar { ToolbarItem { Toggle("Show guests", isOn: $showGuests) } }
+            .toolbar { ToolbarItem { Toggle("Show guests and test accounts", isOn: $showAll) } }
             .navigationTitle("Sign-ups (\(rows.count))")
         }
     }
@@ -152,7 +88,7 @@ struct RevenueView: View {
                         Label("Stripe is in test mode, so these are test payments, not real money.", systemImage: "testtube.2")
                             .foregroundStyle(.orange)
                     }
-                    LazyVGrid(columns: grid, spacing: 12) {
+                    LazyVGrid(columns: tileGrid, spacing: 12) {
                         StatTile(title: "Gross, 30 days", value: money(s.gross30, s.currency), detail: "\(s.charges30 ?? 0) payments")
                         StatTile(title: "Net after fees, 30 days", value: money(s.net30, s.currency), detail: "fees \(money(s.fees30, s.currency)) · refunds \(money(s.refunds30, s.currency))")
                         StatTile(title: "Gross, 90 days", value: money(s.gross90, s.currency), detail: "net \(money(s.net90, s.currency))")
@@ -196,7 +132,7 @@ struct EmailsView: View {
         NeedsOverview { o in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    LazyVGrid(columns: grid, spacing: 12) {
+                    LazyVGrid(columns: tileGrid, spacing: 12) {
                         StatTile(title: "Sent, 7 days", value: "\(o.email.sent7Days)")
                         StatTile(title: "Sent, 30 days", value: "\(o.email.sent30Days)")
                         StatTile(title: "Sent, 90 days", value: "\(o.email.sent90Days)")

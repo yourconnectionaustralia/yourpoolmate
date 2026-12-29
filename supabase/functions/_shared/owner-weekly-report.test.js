@@ -28,7 +28,7 @@ const USERS = [
 const PROFILES = [
   { id: "a", is_premium: false, trial_ends_at: "2027-01-20T02:00:00Z", stripe_customer_id: null },
   { id: "d", is_premium: false, trial_ends_at: "2026-12-30T02:00:00Z", stripe_customer_id: null },
-  { id: "old", is_premium: true, trial_ends_at: "2026-12-30T02:00:00Z", stripe_customer_id: "cus_x" },
+  { id: "old", is_premium: true, trial_ends_at: "2026-12-30T02:00:00Z", premium_since: "2026-11-02T02:00:00.123Z", stripe_customer_id: null },
   { id: "c", is_premium: true, trial_ends_at: null, stripe_customer_id: null }, // given free
   { id: "mine", is_premium: true, trial_ends_at: null, stripe_customer_id: "cus_me" },
 ]
