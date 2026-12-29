@@ -25,6 +25,18 @@
 .prose a { color: var(--ocean); font-weight: 600; text-underline-offset: 3px; }
 .prose strong { color: var(--depth); }
 
+/* Picture steps: words beside the phone, or above it on a small screen. */
+.prose .phone-steps { list-style: none; padding: 0; gap: 0; }
+.phone-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: center; padding: 32px 0; border-top: 1px solid var(--line); }
+.phone-steps > li:first-child { border-top: 0; padding-top: 12px; }
+.phone-steps img { display: block; width: 100%; height: auto; border-radius: 24px; }
+.phone-steps .step-label { font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mid); }
+.phone-steps h3 { font-size: clamp(28px, 3vw, 34px); line-height: 1.05; margin: 4px 0 12px; }
+@media (max-width: 640px) {
+  .phone-steps > li { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .phone-steps img { max-width: 340px; }
+}
+
 .table-wrap { overflow-x: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; }
 .prose table { width: 100%; border-collapse: collapse; font-size: 17px; min-width: 520px; }
 .prose th, .prose td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }

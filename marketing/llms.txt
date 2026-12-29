@@ -13,6 +13,7 @@ Ranges used across the site and app: free chlorine 1.0–3.0 ppm (about 3 ppm in
 - [Cloudy pool water: causes and fixes](https://yourpoolmate.com.au/guides/cloudy-pool-water-causes-fixes/): the five common causes and what to do in order
 - [Pool chlorine too high or too low](https://yourpoolmate.com.au/guides/pool-chlorine-level-too-high-or-low/): the right free chlorine level and how to correct it
 - [Pool pH and alkalinity](https://yourpoolmate.com.au/guides/pool-ph-and-alkalinity/): ideal ranges, which to fix first, and which products raise or lower each
+- [Put Your Pool Mate on your home screen](https://yourpoolmate.com.au/guides/add-to-home-screen/): iPhone steps with a picture for each, plus Android steps
 
 ## Free tools
 

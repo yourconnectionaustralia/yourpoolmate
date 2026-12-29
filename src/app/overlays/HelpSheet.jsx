@@ -1,4 +1,4 @@
-
+import { HOME_SCREEN_GUIDE_URL, openedFromIcon } from '../../lib/installGuide.js';
 
 // ─────────────────────────────────────────────────────────────────
 // HELP SHEET — opened from the top-nav Help button
@@ -32,6 +32,12 @@ export function HelpSheet({ onClose, onReplayTour }) {
             </div>
           ))}
         </div>
+        {!openedFromIcon() && (
+          <a className="btn btn-ghost" href={HOME_SCREEN_GUIDE_URL} target="_blank" rel="noopener noreferrer"
+            style={{ width: '100%', whiteSpace: 'normal', marginBottom: 16 }}>
+            Add to your home screen
+          </a>
+        )}
         <div style={{ fontSize: 17, color: 'var(--gray-mid)', lineHeight: 1.5, marginBottom: 16 }}>
           Every test is saved to your history automatically. That's your warranty record. Stuck, or spotted something off? Use Feedback under Profile, or email{' '}
           <a href="mailto:hello@yourpoolmate.com.au" style={{ color: 'var(--blue)' }}>
