@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  ANDROID_STEPS, IOS_STEPS, countVisit, installPlatform, readDismissed, shouldShowInstallGuide, writeDismissed,
+  ANDROID_STEPS, IOS_STEPS, countVisit, installPlatform, openedFromIcon, readDismissed, shouldShowInstallGuide, writeDismissed,
 } from '../lib/installGuide.js';
 
 export default function InstallGuide() {
@@ -28,11 +28,9 @@ export default function InstallGuide() {
     };
   }, []);
 
-  const standalone = (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches)
-    || (typeof navigator !== 'undefined' && navigator.standalone === true);
   const platform = installed ? 'installed' : installPlatform({
     userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-    standalone,
+    standalone: openedFromIcon(),
     hasPrompt: !!prompt,
   });
 

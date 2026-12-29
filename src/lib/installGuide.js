@@ -15,6 +15,9 @@
 //     or Firefox on iPhone, iPad, Samsung Internet and Firefox without a
 //     prompt, desktop) gets no guide at all.
 
+// The same steps with a picture for each, on the website. Linked from Help.
+export const HOME_SCREEN_GUIDE_URL = 'https://yourpoolmate.com.au/guides/add-to-home-screen/';
+
 export const DISMISS_DAYS = 30;
 export const MIN_VISITS = 2;
 
@@ -47,6 +50,11 @@ export function installPlatform({ userAgent = '', standalone = false, hasPrompt 
   return 'other';
 }
 
+// True when the app was opened from its home screen icon.
+export function openedFromIcon(win = globalThis.window) {
+  return win?.matchMedia?.('(display-mode: standalone)').matches === true || win?.navigator?.standalone === true;
+}
+
 export function shouldShowInstallGuide({ platform, visits = 0, dismissedAt = null, now = new Date() }) {
   if (platform === 'installed' || platform === 'other') return false;
   if (visits < MIN_VISITS) return false;
@@ -63,7 +71,8 @@ export function shouldShowInstallGuide({ platform, visits = 0, dismissedAt = nul
 // Safari's tab bar is at the top or bottom. "Add to Home Screen" may need Edit Actions.
 // Somebody signed in on Safari stays signed in from the icon.
 // Keep in step with the home screen email (renderL13 in
-// supabase/functions/_shared/lifecycle-templates.js).
+// supabase/functions/_shared/lifecycle-templates.js) and the website guide
+// (marketing/guides/add-to-home-screen/index.html).
 export const IOS_STEPS = [
   'Tap the menu button. It is the three lines just left of the web address. On some iPhones it is three dots. If you can already see the Share button, skip to step 2.',
   'Tap "Share", the square with an arrow pointing up.',

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { ANDROID_STEPS, IOS_STEPS, countVisit, installPlatform, shouldShowInstallGuide } from './installGuide.js';
+import { ANDROID_STEPS, HOME_SCREEN_GUIDE_URL, IOS_STEPS, countVisit, installPlatform, openedFromIcon, shouldShowInstallGuide } from './installGuide.js';
 import { renderTemplate } from '../../supabase/functions/_shared/lifecycle-templates.js';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
@@ -75,6 +76,31 @@ test('the app and the home screen email name the same iPhone buttons, in the sam
     assert.ok(at.every((n) => n >= 0), `missing: ${buttons.filter((_, i) => at[i] < 0)}`);
     assert.deepEqual(at, [...at].sort((x, y) => x - y));
   }
+});
+
+test('Help links to the website guide, which names the same buttons in the same order', () => {
+  const at = new URL(HOME_SCREEN_GUIDE_URL);
+  assert.equal(at.origin, 'https://yourpoolmate.com.au');
+  const html = readFileSync(new URL(`../../marketing${at.pathname}index.html`, import.meta.url), 'utf8');
+  const inOrder = (text, buttons) => {
+    const found = buttons.map((b) => text.indexOf(b));
+    assert.ok(found.every((n) => n >= 0), `missing: ${buttons.filter((_, i) => found[i] < 0)}`);
+    assert.deepEqual(found, [...found].sort((x, y) => x - y));
+  };
+  const headings = [...html.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]).join(' ');
+  inOrder(headings, ['Safari', 'menu button', 'Tap Share', 'View More', 'Add to Home Screen', 'Open as Web App', 'Pool Mate icon']);
+  inOrder(html.slice(html.indexOf('id="android"')), ['three dots', 'Add to home screen', 'Install']);
+
+  const help = readFileSync(new URL('../app/overlays/HelpSheet.jsx', import.meta.url), 'utf8');
+  assert.match(help, /!openedFromIcon\(\) && \(\s*<a [^>]*href=\{HOME_SCREEN_GUIDE_URL\}/);
+});
+
+test('knows when it was opened from the home screen icon', () => {
+  const win = (matches, standalone) => ({ matchMedia: () => ({ matches }), navigator: { standalone } });
+  assert.equal(openedFromIcon(win(false, false)), false);
+  assert.equal(openedFromIcon(win(true, undefined)), true);
+  assert.equal(openedFromIcon(win(false, true)), true);
+  assert.equal(openedFromIcon(undefined), false);
 });
 
 const NOW = new Date('2026-10-10T02:00:00Z');
