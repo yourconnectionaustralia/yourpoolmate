@@ -3,6 +3,8 @@
 // No network and no database here, so node:test covers them (admin.test.js).
 
 import { parseAllowlist } from "./lifecycle-rules.js"
+import { hasPaid, isRealMember } from "./owner-weekly-report.js"
+import { cleanSource, describeSource } from "./signup-source.js"
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -97,7 +99,10 @@ export function memberState(profile, now) {
   return "trial_ended"
 }
 
-export function joinMembers(users, profiles, now) {
+// `is_real` uses the Monday report's rule, so both show the same numbers: a
+// confirmed email, and not one of James's own accounts.
+
+export function joinMembers(users, profiles, now, ownerEmail = null) {
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]))
   return (users ?? []).map((u) => {
     const p = byId.get(u.id) ?? null
@@ -117,15 +122,21 @@ export function joinMembers(users, profiles, now) {
       trial_ends_at: p?.trial_ends_at ?? null,
       subscription_status: p?.subscription_status ?? null,
       state: memberState(p, now),
+      is_real: isRealMember(u, ownerEmail),
+      paid_us: hasPaid(p),
+      came_from: cleanSource(u.user_metadata?.signup_source) ? describeSource(u.user_metadata.signup_source) : null,
     }
   }).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 }
 
 export function summariseMembers(members, now) {
-  const real = members.filter((m) => !m.is_anonymous)
+  const real = members.filter((m) => m.is_real)
+  const anonymous = members.filter((m) => m.is_anonymous).length
   const since = (days) => real.filter((m) => now.getTime() - Date.parse(m.created_at) <= days * DAY).length
   const count = (state) => real.filter((m) => m.state === state).length
-  const paid = count("paid") + count("lifetime")
+  // Full access with no payment behind it was given, not sold.
+  const bought = (state) => real.filter((m) => m.state === state && m.paid_us).length
+  const paid = bought("paid") + bought("lifetime")
   const decided = paid + count("trial_ended") + count("churned")
 
   // Daily sign-ups for the last 90 days, oldest first, in UTC days.
@@ -140,14 +151,17 @@ export function summariseMembers(members, now) {
 
   return {
     total: real.length,
-    anonymous: members.length - real.length,
+    anonymous,
+    // James's own accounts, and people who never confirmed their email.
+    left_out: members.length - real.length - anonymous,
     last_7_days: since(7),
     last_30_days: since(30),
     active_trials: count("trial"),
     trials_ended_unpaid: count("trial_ended"),
-    paid_lifetime: count("lifetime"),
-    paid_annual: count("paid"),
+    paid_lifetime: bought("lifetime"),
+    paid_annual: bought("paid"),
     paid_total: paid,
+    given_free: count("lifetime") + count("paid") - paid,
     churned: count("churned"),
     // Of members whose trial has run its course, the share who paid.
     conversion_rate: decided ? paid / decided : null,

@@ -24,7 +24,10 @@ enum API {
     }()
 
     static func call<T: Decodable>(_ action: String, _ params: [String: Any] = [:], as: T.Type = T.self) async throws -> T {
-        if SelfTest.on { throw URLError(.notConnectedToInternet) } // self-test never touches the Keychain or server
+        if SelfTest.on { // self-test never touches the Keychain or server
+            guard let data = SelfTest.sample(action) else { throw URLError(.notConnectedToInternet) }
+            return try decoder.decode(T.self, from: data)
+        }
         var body = params
         body["action"] = action
         var req = URLRequest(url: Config.functionURL)

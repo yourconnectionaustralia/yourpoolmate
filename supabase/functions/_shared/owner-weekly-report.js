@@ -25,7 +25,7 @@ const MAX_PAGES = 100
 
 // ── Melbourne time ───────────────────────────────────────────────
 
-function melbourneParts(date) {
+export function melbourneParts(date) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-AU", {
       timeZone: ZONE, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit",
@@ -46,7 +46,7 @@ export function isReportTime(now) {
 
 // The instant a Melbourne calendar day starts. Day may run under 1 or past the
 // end of the month. Midnight is never skipped: clocks change at 2 or 3 am.
-function melbourneMidnight(y, m, d) {
+export function melbourneMidnight(y, m, d) {
   const wanted = Date.UTC(y, m - 1, d)
   let t = wanted - 10 * 60 * 60 * 1000
   for (let i = 0; i < 2; i++) {
@@ -75,6 +75,15 @@ const shortDate = (t) =>
 
 // james+test@gmail.com counts as james@gmail.com.
 const plainEmail = (email) => String(email ?? "").trim().toLowerCase().replace(/\+[^@]*(?=@)/, "")
+
+/**
+ * Has this member paid? The Stripe webhook stamps `premium_since` on every
+ * payment. A one-off $79 often has no Stripe customer, so that alone would miss
+ * people who paid. Access given by hand has neither.
+ */
+export function hasPaid(profile) {
+  return profile?.is_premium === true && Boolean(profile.premium_since || profile.stripe_customer_id)
+}
 
 export function isRealMember(user, ownerEmail) {
   if (!user || user.is_anonymous === true) return false
@@ -116,7 +125,7 @@ export function weeklyNumbers({ users, profiles, tests, ownerEmail, now }) {
     recentTested: recent.filter((u) => tested.has(u.id)).length,
     testers: new Set(weekTests.map((t) => t.user_id)).size,
     tests: weekTests.length,
-    paying: memberProfiles.filter((p) => p.is_premium === true && p.stripe_customer_id).length,
+    paying: memberProfiles.filter(hasPaid).length,
     trialsEnding: memberProfiles.filter((p) => {
       const ends = Date.parse(p.trial_ends_at ?? "")
       return p.is_premium !== true && ends >= week.end && ends < week.end + 7 * DAY_MS
@@ -223,7 +232,7 @@ export async function sendOwnerWeeklyReport({
     const to = ownerAddress(ownerEmail)
     const [users, profiles, tests] = await Promise.all([
       allUsers(db),
-      allRows(db, "user_profiles", "id, is_premium, stripe_customer_id, trial_ends_at"),
+      allRows(db, "user_profiles", "id, is_premium, premium_since, stripe_customer_id, trial_ends_at"),
       allRows(db, "water_tests", "id, user_id, created_at"),
     ])
     const numbers = weeklyNumbers({ users, profiles, tests, ownerEmail: to, now })

@@ -2,7 +2,14 @@ import SwiftUI
 import WebKit
 
 enum Brand {
-    static let ocean = Color(red: 0x0B / 255, green: 0x77 / 255, blue: 0x99 / 255)
+    /// Text and chart marks: a lighter step in dark mode, so it stays readable.
+    static let ocean = Color(nsColor: NSColor(name: nil) { look in
+        look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x4F / 255, green: 0xB4 / 255, blue: 0xD3 / 255, alpha: 1)
+            : NSColor(srgbRed: 0x0B / 255, green: 0x77 / 255, blue: 0x99 / 255, alpha: 1)
+    })
+    /// Behind white text, the same in both modes.
+    static let oceanFill = Color(red: 0x0B / 255, green: 0x77 / 255, blue: 0x99 / 255)
     static let depth = Color(red: 0x06 / 255, green: 0x3B / 255, blue: 0x4C / 255)
     static let sun = Color(red: 0xFF / 255, green: 0xD1 / 255, blue: 0x66 / 255)
     static let mid = Color(red: 0x4E / 255, green: 0x66 / 255, blue: 0x71 / 255)
@@ -19,10 +26,11 @@ struct StatTile: View {
             Text(title).font(.subheadline).foregroundStyle(.secondary)
             Text(value).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(tint)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            if let detail { Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+            if let detail { Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true) }
         }
         .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 122, alignment: .topLeading)
+        .accessibilityElement(children: .combine)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
     }
 }
