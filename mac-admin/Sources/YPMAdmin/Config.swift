@@ -11,7 +11,8 @@ enum Config {
     static var functionURL: URL { supabaseURL.appendingPathComponent("functions/v1/admin-console") }
 
     static let keychainService = "au.com.yourpoolmate.admin"
-    static let keychainAccount = "device-key"
+    /// "device-key" was 1.1.0 and earlier, which could overwrite its own key.
+    static let keychainAccount = "device-key-2"
 
     static let appURL = URL(string: "https://app.yourpoolmate.com.au")!
     static let supabaseDashboard = URL(string: "https://supabase.com/dashboard/project/chmjvbuesynicrmtkrqp")!

@@ -42,6 +42,8 @@ month on the free plan, so answers are kept for 15 minutes.
   set in Supabase.
 - The app makes a random key on first run and keeps it in the macOS Keychain.
   Only its SHA-256 hash is stored in `public.admin_devices`.
+  The key is read once per launch and never replaced by itself: if macOS won't
+  hand it over, the app says so and offers **Try again** or **Pair again**.
 - Pairing: press **Pair this Mac**. An 8-digit code is emailed to the owner
   inbox. Type it into the app and press **Approve this Mac**. One wrong code
   cancels it; press **Send a new code** to try again.

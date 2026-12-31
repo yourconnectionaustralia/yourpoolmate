@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
-  campaignIn, cleanPeriod, gaBatches, gaRows, loadSocial, loadWeb, marketingBrief, matchVisits, parseServiceAccount,
+  campaignIn, cleanPeriod, gaBatches, gaRows, loadSocial, loadWeb, marketingBrief, matchVisits, parseServiceAccount, POSTS_QUERY,
   periodFor, seenBy, shapeAttention, shapePath, shapePost, shapeSignups, signedGoogleJwt, sourceName,
 } from "./admin-marketing.js"
 
@@ -177,6 +177,13 @@ test("social numbers cover only Your Pool Mate's channels", async () => {
   assert.equal(s.totals.previous.seen, 50)
   assert.equal(s.channels[0].waiting, 1)
   assert.deepEqual(s.failed.map((p) => p.id), ["7"])
+})
+
+test("the posts query stays clear of the filters Buffer silently answers with nothing", () => {
+  assert.doesNotMatch(POSTS_QUERY, /startDate/)
+  assert.doesNotMatch(POSTS_QUERY, /needs_approval/)
+  assert.match(POSTS_QUERY, /status: \[sent\], channelIds: \$channels, dueAt: \{ start: \$since \}/)
+  assert.match(POSTS_QUERY, /status: \[scheduled, sending\]/)
 })
 
 test("part of an answer from Buffer still shows, a refusal explains itself", async () => {

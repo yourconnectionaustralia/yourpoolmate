@@ -34,7 +34,7 @@ enum API {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(Config.publishableKey, forHTTPHeaderField: "apikey")
-        req.setValue(Keychain.deviceKey(), forHTTPHeaderField: "x-admin-key")
+        req.setValue(try Keychain.deviceKey(), forHTTPHeaderField: "x-admin-key")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, resp) = try await session.data(for: req)
