@@ -296,12 +296,15 @@ const channelsQuery = (n) => {
   }`
 }
 
-const POSTS_QUERY = `query($org: OrganizationId!, $channels: [ChannelId!], $since: DateTime!) {
+// Two filters that look right make Buffer answer with an empty list and no error
+// (checked 31 Dec 2026): `startDate` without an end date, and `needs_approval`
+// in a list of statuses. Use `dueAt: { start }` and leave approvals out.
+export const POSTS_QUERY = `query($org: OrganizationId!, $channels: [ChannelId!], $since: DateTime!) {
   sent: posts(first: 100, input: { organizationId: $org, sort: [{ field: dueAt, direction: desc }],
-    filter: { status: [sent], channelIds: $channels, startDate: $since } }) {
+    filter: { status: [sent], channelIds: $channels, dueAt: { start: $since } } }) {
     edges { node { ...Basics sentAt externalLink metricsUpdatedAt metrics { type value } } } }
   waiting: posts(first: 50, input: { organizationId: $org, sort: [{ field: dueAt, direction: asc }],
-    filter: { status: [scheduled, sending, needs_approval], channelIds: $channels } }) { edges { node { ...Basics } } }
+    filter: { status: [scheduled, sending], channelIds: $channels } }) { edges { node { ...Basics } } }
   drafts: posts(first: 50, input: { organizationId: $org, sort: [{ field: dueAt, direction: asc }],
     filter: { status: [draft], channelIds: $channels } }) { edges { node { ...Basics } } }
   failed: posts(first: 20, input: { organizationId: $org, sort: [{ field: dueAt, direction: desc }],

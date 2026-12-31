@@ -81,6 +81,8 @@ enum Pairing: Equatable {
     case pending
     case paired(email: String, device: String)
     case offline(String)
+    /// This Mac has a key, but it can't be read or was turned off.
+    case locked(String)
 }
 
 @MainActor
@@ -152,7 +154,8 @@ final class AppState: ObservableObject {
             switch e.code {
             case "PENDING": pairing = .pending
             case "UNKNOWN_DEVICE", "NO_KEY": pairing = .unpaired
-            case "REVOKED": pairing = .offline("This Mac's access was turned off. Unpair it in Settings and pair again.")
+            case "REVOKED": pairing = .locked("This Mac's access was turned off. Pair it again to get back in.")
+            case Keychain.blockedCode: pairing = .locked(e.message)
             default: pairing = .offline(e.message)
             }
         } catch {
@@ -163,7 +166,7 @@ final class AppState: ObservableObject {
     func confirmPairing(code: String) async {
         error = nil
         do {
-            let r = try await API.call("pair_confirm", ["code": code, "key_hash": Keychain.hash(Keychain.deviceKey())], as: PairStatus.self)
+            let r = try await API.call("pair_confirm", ["code": code, "key_hash": Keychain.hash(try Keychain.deviceKey())], as: PairStatus.self)
             if r.status == "active" { await start() }
         } catch {
             self.error = error.localizedDescription
@@ -174,7 +177,7 @@ final class AppState: ObservableObject {
         error = nil
         do {
             let name = Host.current().localizedName ?? "Mac"
-            let r = try await API.call("pair_request", ["name": name, "key_hash": Keychain.hash(Keychain.deviceKey())], as: PairStatus.self)
+            let r = try await API.call("pair_request", ["name": name, "key_hash": Keychain.hash(try Keychain.deviceKey())], as: PairStatus.self)
             pairing = r.status == "active" ? .checking : .pending
             if r.status == "active" { await start() }
         } catch {
@@ -197,6 +200,7 @@ final class AppState: ObservableObject {
             overview = try await API.call("overview", as: Overview.self)
             error = nil
         } catch {
+            if lostPairing(error) { return }
             if !quietly { self.error = error.localizedDescription }
         }
     }
@@ -211,6 +215,7 @@ final class AppState: ObservableObject {
             marketing = m
             marketingError = nil
         } catch {
+            if lostPairing(error) { marketingLoading = false; return }
             guard wanted == days else { return }
             marketingError = (error as? APIError)?.code == "UNKNOWN_ACTION"
                 ? "The back end hasn't been updated yet, so there are no website or social numbers to show."
@@ -219,8 +224,18 @@ final class AppState: ObservableObject {
         marketingLoading = false
     }
 
+    /// The server no longer knows this Mac: go back to the pairing screen
+    /// rather than sit on old numbers.
+    private func lostPairing(_ error: Error) -> Bool {
+        guard let code = (error as? APIError)?.code, ["UNKNOWN_DEVICE", "NO_KEY"].contains(code) else { return false }
+        timer?.cancel()
+        pairing = .unpaired
+        return true
+    }
+
     func unpair() {
         Keychain.delete()
+        error = nil
         timer?.cancel()
         overview = nil
         marketing = nil

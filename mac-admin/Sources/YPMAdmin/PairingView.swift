@@ -40,6 +40,13 @@ struct PairingView: View {
                 Text(message).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 460)
                 Button("Try again") { Task { busy = true; await state.start(); busy = false } }
                     .keyboardShortcut(.defaultAction)
+            case let .locked(message):
+                Text(message).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 460)
+                HStack {
+                    Button("Try again") { Task { busy = true; await state.start(); busy = false } }
+                        .keyboardShortcut(.defaultAction)
+                    Button("Pair again") { state.unpair() }
+                }
             default:
                 Text("This Mac isn't paired yet. Pairing emails a code to the owner inbox. Once you type it in, this Mac keeps a private key in its Keychain and opens straight in.")
                     .multilineTextAlignment(.center).frame(maxWidth: 460)
