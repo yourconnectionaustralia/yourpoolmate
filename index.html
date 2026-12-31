@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+    <!-- Analytics counts the live addresses only. This must stay above the
+         Google tag, so our own testing and previews are never sent. -->
+    <script>
+      if (!['yourpoolmate.com.au', 'www.yourpoolmate.com.au', 'app.yourpoolmate.com.au'].includes(location.hostname)) {
+        window['ga-disable-G-ETWSG20K0R'] = true;
+      }
+    </script>
     <!-- Google tag (gtag.js) — same measurement id as the marketing site.
          Linker domains keep a visit that started on yourpoolmate.com.au in
          one session. send_page_view is off because this is a single-page

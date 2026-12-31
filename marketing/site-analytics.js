@@ -6,6 +6,8 @@
 // guide's footer card...) so you can see which spots earn sign-ups.
 // Page views, scrolls and outbound clicks already come from the gtag
 // config in each page's <head> (GA4 enhanced measurement).
+// Each <head> also switches Analytics off away from the live addresses, so
+// events sent here from localhost or a preview go nowhere.
 //
 // No personal data: only a fixed area name and the page path.
 //

@@ -9,6 +9,9 @@
 // This module sends one page_view per screen, with a virtual path, and
 // leaves the query string and hash off the hit so a Stripe return
 // (?session_id=) or a recovery link (#access_token=) is never sent.
+//
+// index.html also switches Analytics off (Google's ga-disable flag) unless
+// the page is on a live address, so nothing here needs its own check.
 
 const SCREENS = {
   health: { path: '/health', title: 'Health Score' },
