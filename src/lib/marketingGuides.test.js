@@ -41,7 +41,7 @@ test('each guide page is indexable with one h1, a canonical and parseable JSON-L
 test('guides carry the one GA tag and the start-free tracker', () => {
   for (const { rel } of pages) {
     const html = read(rel);
-    assert.deepEqual(html.match(/G-[A-Z0-9]+/g), ['G-ETWSG20K0R', 'G-ETWSG20K0R'], rel);
+    assert.deepEqual(html.match(/G-[A-Z0-9]+/g), ['G-ETWSG20K0R', 'G-ETWSG20K0R', 'G-ETWSG20K0R'], rel);
     assert.match(html, /<script src="\/site-analytics\.js" defer><\/script>/, rel);
   }
   for (const rel of ['index.html', 'privacy.html', 'terms.html', 'tools/pool-volume-calculator/index.html', 'tools/chlorine-dose-calculator/index.html']) {

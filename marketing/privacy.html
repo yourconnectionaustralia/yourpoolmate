@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
+  <!-- Analytics counts the live addresses only. This must stay above the
+       Google tag, so our own testing and previews are never sent. -->
+  <script>
+    if (!['yourpoolmate.com.au', 'www.yourpoolmate.com.au', 'app.yourpoolmate.com.au'].includes(location.hostname)) {
+      window['ga-disable-G-ETWSG20K0R'] = true;
+    }
+  </script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-ETWSG20K0R"></script>
   <script>

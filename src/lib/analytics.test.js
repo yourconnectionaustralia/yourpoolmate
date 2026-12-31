@@ -83,7 +83,7 @@ test('the app loads this measurement id once, with the cross-domain linker', () 
     html.includes(`gtag('set', 'linker', {'domains': ['yourpoolmate.com.au', 'app.yourpoolmate.com.au']})`),
     true,
   );
-  assert.deepEqual(html.match(/G-[A-Z0-9]+/g), [MEASUREMENT_ID, MEASUREMENT_ID]);
+  assert.deepEqual(html.match(/G-[A-Z0-9]+/g), [MEASUREMENT_ID, MEASUREMENT_ID, MEASUREMENT_ID]);
   assert.equal(/AW-|GTM-|cookie banner|cookieconsent/i.test(html), false);
 
   const app = appSource();
@@ -104,7 +104,7 @@ test('marketing pages keep the tag already on main and gain no second id', () =>
     assert.equal(html.includes(`https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`), true);
     assert.equal(html.includes(`gtag('config', '${MEASUREMENT_ID}');`), true);
     assert.equal(html.includes("gtag('set', 'linker'"), false);
-    assert.deepEqual(html.match(/G-[A-Z0-9]+/g), [MEASUREMENT_ID, MEASUREMENT_ID]);
+    assert.deepEqual(html.match(/G-[A-Z0-9]+/g), [MEASUREMENT_ID, MEASUREMENT_ID, MEASUREMENT_ID]);
   }
 });
 
