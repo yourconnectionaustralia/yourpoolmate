@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   campaignIn, cleanPeriod, gaBatches, gaRows, loadSocial, loadWeb, marketingBrief, matchVisits, parseServiceAccount, POSTS_QUERY,
-  periodFor, seenBy, shapeAttention, shapePath, shapePost, shapeSignups, signedGoogleJwt, sourceName,
+  periodFor, seenBy, shapeAttention, shapePath, shapePost, shapeSignups, shapeWeb, signedGoogleJwt, sourceName,
 } from "./admin-marketing.js"
 
 const NOW = new Date("2026-12-29T04:00:00Z") // 3 pm in Melbourne
@@ -32,7 +32,7 @@ const T = ["activeUsers", "newUsers", "sessions", "screenPageViews", "engagement
 const BATCH_ONE = { reports: [
   report(["dateRange"], T, [["current", 26, 20, 40, 120, 0.55, 81.6], ["previous", 11, 9, 14, 30, 0.4, 40]]),
   report(["dateRange"], T, [["current", 6, 2, 30, 110, 0.9, 200]]),
-  report(["date", "dateRange"], ["activeUsers", "sessions"], [["20261228", "current", 9, 12], ["20261221", "previous", 3, 4]]),
+  report(["date"], ["activeUsers", "sessions"], [["20261228", 9, 12], ["20261221", 3, 4]]),
   report(["sessionSource", "dateRange"], ["sessions", "engagedSessions"], [
     ["(direct)", "current", 20, 8], ["facebook", "current", 5, 4], ["l.facebook.com", "current", 2, 1], ["m.facebook.com", "previous", 3, 1],
     ["accounts.google.com", "current", 11, 11], ["google", "current", 1, 1], ["preview.yourpoolmate.pages.dev", "current", 4, 4],
@@ -88,6 +88,11 @@ test("reports stay inside Google's limits and compare like with like", () => {
     { name: "previous", startDate: "14daysAgo", endDate: "8daysAgo" },
   ])
   assert.deepEqual(gaRows({}), [])
+  // Every report counts the live addresses only, never localhost or previews.
+  for (const r of batches.flat()) {
+    const hosts = r.dimensionFilter.filter.inListFilter.values
+    assert.ok(hosts.length && hosts.every((h) => /(^|\.)yourpoolmate\.com\.au$/.test(h)))
+  }
 })
 
 test("website numbers", async () => {
@@ -108,6 +113,15 @@ test("website numbers", async () => {
   assert.deepEqual(web.campaigns, [{ campaign: "post-7", source: "Facebook", sessions: 4, engaged: 3 }])
   assert.equal(web.countries[0].name, "Australia")
   assert.ok(calls.every((c) => /^https:\/\/(oauth2|analyticsdata)\.googleapis\.com\//.test(c.url)))
+})
+
+test("the visitors line survives zero rows and covers both periods", () => {
+  assert.deepEqual(gaBatches(7)[0][2].dateRanges, [{ name: "whole", startDate: "14daysAgo", endDate: "yesterday" }])
+  const daily = report(["date", "dateRange"], ["activeUsers", "sessions"], [
+    ["20261228", "current", 9, 12], ["20261221", "previous", 3, 4], ["20261228", "previous", 0, 0], ["20261221", "current", 0, 0],
+  ])
+  const web = shapeWeb([{ reports: [{}, {}, daily] }, { reports: [] }], 7, NOW)
+  assert.deepEqual(web.daily.at(-1), { day: "2026-12-28", users: 9, sessions: 12, previous_users: 3 })
 })
 
 test("one failed extra doesn't lose the rest", async () => {

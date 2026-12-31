@@ -103,20 +103,25 @@ export function gaBatches(days) {
   const current = { name: "current", startDate: `${days}daysAgo`, endDate: "yesterday" }
   const previous = { name: "previous", startDate: `${days * 2}daysAgo`, endDate: `${days + 1}daysAgo` }
   const both = [current, previous]
+  // Day by day needs one stretch, not two: asked for both, Google can send every
+  // date twice, once with zeros for the period it isn't in.
+  const whole = { name: "whole", startDate: `${days * 2}daysAgo`, endDate: "yesterday" }
   const site = hostFilter(SITE_HOSTS)
   const app = hostFilter(APP_HOSTS)
+  // Test copies on a computer or a preview address send events too.
+  const live = hostFilter([...SITE_HOSTS, ...APP_HOSTS])
   const top = (metricName) => [{ metric: { metricName }, desc: true }]
   const totals = names(["activeUsers", "newUsers", "sessions", "screenPageViews", "engagementRate", "averageSessionDuration"])
   return [
     [
       { dateRanges: both, metrics: totals, dimensionFilter: site },
       { dateRanges: both, metrics: totals, dimensionFilter: app },
-      { dateRanges: both, dimensions: names(["date"]), metrics: names(["activeUsers", "sessions"]), dimensionFilter: site, limit: "400" },
+      { dateRanges: [whole], dimensions: names(["date"]), metrics: names(["activeUsers", "sessions"]), dimensionFilter: site, limit: "400" },
       { dateRanges: both, dimensions: names(["sessionSource"]), metrics: names(["sessions", "engagedSessions"]), dimensionFilter: site, limit: "250" },
       { dateRanges: [current], dimensions: names(["pagePath"]), metrics: names(["screenPageViews", "activeUsers"]), dimensionFilter: site, orderBys: top("screenPageViews"), limit: "20" },
     ],
     [
-      { dateRanges: both, dimensions: names(["eventName"]), metrics: names(["eventCount", "activeUsers"]), limit: "100" },
+      { dateRanges: both, dimensions: names(["eventName"]), metrics: names(["eventCount", "activeUsers"]), dimensionFilter: live, limit: "100" },
       { dateRanges: [current], dimensions: names(["sessionCampaignName", "sessionSource"]), metrics: names(["sessions", "engagedSessions"]), dimensionFilter: site, orderBys: top("sessions"), limit: "100" },
       { dateRanges: both, dimensions: names(["country"]), metrics: names(["activeUsers"]), dimensionFilter: site, limit: "250" },
       { dateRanges: [current], dimensions: names(["deviceCategory"]), metrics: names(["sessions"]), dimensionFilter: site, limit: "10" },
@@ -203,7 +208,11 @@ export function shapeWeb(batches, days, now) {
   // Every day gets a point, so a quiet day shows as zero and not as a gap.
   const p = melbourneParts(now)
   const dayKey = (back) => new Date(Date.UTC(p.y, p.m - 1, p.d - back)).toISOString().slice(0, 10)
-  const byDay = new Map((daily ?? []).map((r) => [isoDay(r.date), r]))
+  const byDay = new Map()
+  for (const r of daily ?? []) {
+    const day = isoDay(r.date)
+    if (r.activeUsers >= (byDay.get(day)?.activeUsers ?? 0)) byDay.set(day, r)
+  }
   const line = []
   for (let back = days; back >= 1; back--) {
     const r = byDay.get(dayKey(back))
@@ -243,7 +252,7 @@ export function shapeWeb(batches, days, now) {
     events: EVENT_LABELS.map(([name, label]) => ({
       name, label, count: eventCount(name, "current"), previous: eventCount(name, "previous"),
     })),
-    countries: range(countries ?? [], "current").map((r) => ({ name: r.country, count: r.activeUsers }))
+    countries: range(countries ?? [], "current").filter((r) => r.activeUsers > 0).map((r) => ({ name: r.country, count: r.activeUsers }))
       .sort((a, b) => b.count - a.count).slice(0, 8),
     devices: (devices ?? []).map((r) => ({ name: r.deviceCategory, count: r.sessions })).sort((a, b) => b.count - a.count),
     screens: (screens ?? []).map((r) => ({ name: r.pageTitle || "(no title)", count: r.screenPageViews })),
