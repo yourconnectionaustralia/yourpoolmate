@@ -287,6 +287,10 @@ serve(withCors(async (req: Request) => {
 
     if (tier.mode === "payment") {
       params["submit_type"] = "pay" // Stripe only accepts submit_type in payment mode
+      // A one-off payment is a "guest" in Stripe unless we ask for a customer.
+      // Without these two, a later refund can't be matched to the account.
+      if (!profile.stripe_customer_id) params["customer_creation"] = "always"
+      params["payment_intent_data[metadata][user_id]"] = user.id
     }
 
     if (tier.mode === "subscription") {

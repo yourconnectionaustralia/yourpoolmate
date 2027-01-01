@@ -18,6 +18,8 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [trialExpired, setTrialExpired] = useState(false)
+  // Was a member once, and isn't now. Changes the wording on the join screen.
+  const [pastMember, setPastMember] = useState(false)
   const [hasPoolProfile, setHasPoolProfile] = useState(null) // null = unknown, true/false once checked
   // True while the user is in the password-recovery flow (i.e. they
   // landed here via a #access_token=...&type=recovery link). Drives
@@ -80,6 +82,7 @@ export function AuthProvider({ children }) {
           checkedUserId.current = null
           signOutCount.current += 1
           setTrialExpired(false)
+          setPastMember(false)
           setHasPoolProfile(null)
           setRecoveryMode(false)
           setLoading(false)
@@ -106,7 +109,7 @@ export function AuthProvider({ children }) {
         // Has the user paid, and when does the trial end?
         supabase
           .from('user_profiles')
-          .select('is_premium, trial_ends_at, first_name, last_name')
+          .select('is_premium, trial_ends_at, premium_since, first_name, last_name')
           .eq('id', user.id)
           .single(),
         // Is there a pool profile (drives the onboarding trigger)?
@@ -133,6 +136,7 @@ export function AuthProvider({ children }) {
           : new Date(trialStart.getTime() + 30 * 24 * 60 * 60 * 1000)
 
         setTrialExpired(!isPremium && now > trialEndsAt)
+        setPastMember(!isPremium && Boolean(profile?.premium_since))
       }
 
       if (poolError) {
@@ -319,6 +323,7 @@ export function AuthProvider({ children }) {
     session,
     loading,
     trialExpired,
+    pastMember,
     hasPoolProfile,
     setHasPoolProfile,
     recoveryMode,
