@@ -57,7 +57,7 @@ import {
 import { whenIdle } from './lib/lazyScreen.js';
 
 export default function App() {
-  const { user, session, loading, trialExpired, hasPoolProfile, setHasPoolProfile, recoveryMode, signOut } = useAuth();
+  const { user, session, loading, trialExpired, pastMember, hasPoolProfile, setHasPoolProfile, recoveryMode, signOut } = useAuth();
 
   const [activeView, setActiveView] = useState('health');
   // Every screen opens at its top, whichever button led there. Before paint and
@@ -244,6 +244,13 @@ export default function App() {
     if (user?.id) loadAll(user.id);
     else setDataReady(false);
   }, [user?.id]);
+
+  // The sign-in check runs again each time the app comes back to the front. If
+  // it finds the membership has ended while the app was open, read the account
+  // again so the join screen shows now, not at the next full reload.
+  useEffect(() => {
+    if (trialExpired && isPremium && user?.id) loadAll(user.id);
+  }, [trialExpired, isPremium, user?.id]);
 
   // Pool-first sign-up (Dec 2026): the owner described their pool before
   // making a login. The answers wait in this browser and, for email sign-ups,
@@ -849,6 +856,7 @@ export default function App() {
         pricing={pricing}
         checkoutReturn={checkoutReturn}
         onSignOut={signOut}
+        pastMember={pastMember}
         tests={dataReady ? testHistory : []}
         lastScore={dataReady && testData ? scoreFor(testData, poolProfile?.sanitiser, saltRange, poolProfile?.surface, poolProfile?.hasCover) : null}
         accountData={(

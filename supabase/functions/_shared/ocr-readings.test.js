@@ -175,7 +175,8 @@ test("a full refund or a chargeback removes paid access, and checkout takes no p
   const src = readFileSync(new URL("../stripe-webhook/index.ts", import.meta.url), "utf8")
   assert.match(src, /case "charge\.refunded":/)
   assert.match(src, /case "charge\.dispute\.created":/)
-  assert.match(src, /is_premium: false,\s*plan: null,/)
+  // What the rule does is tested in membership-rules.test.js.
+  assert.match(src, /onPaymentReversed\(p, /)
   const checkout = readFileSync(new URL("../stripe-checkout/index.ts", import.meta.url), "utf8")
   assert.match(checkout, /"allow_promotion_codes": "false"/)
 })

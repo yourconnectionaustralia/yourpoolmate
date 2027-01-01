@@ -20,7 +20,7 @@ function weeksOfHistory(tests) {
   return Math.max(1, Math.round(span / (7 * 86400000)));
 }
 
-export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests = [], lastScore = null, accountData = null }) {
+export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests = [], lastScore = null, accountData = null, pastMember = false }) {
   const copy = offerCopy(pricing);
   const weeks = weeksOfHistory(tests);
   const kind = copy.founding ? 'Founding member' : 'Membership';
@@ -45,7 +45,7 @@ export function TrialExpiredScreen({ pricing, checkoutReturn, onSignOut, tests =
 
         <h1>Keep your pool's record going</h1>
         <p className="paywall-lede">
-          Your 30 free days are up.{tests.length > 0 ? " Here's what you've built so far." : ' Join to keep your Health Score, dosing plan and records.'}
+          {pastMember ? 'Your membership has ended.' : 'Your 30 free days are up.'}{tests.length > 0 ? " Here's what you've built so far." : ' Join to keep your Health Score, dosing plan and records.'}
         </p>
 
         {tests.length > 0 && (

@@ -30,7 +30,7 @@ const BUCKETS: { name: string; optional: boolean }[] = [
   { name: "test-photos", optional: true },
 ]
 
-async function cancelSubscription(subId: string, key: string, fetchFn: typeof fetch): Promise<void> {
+export async function cancelSubscription(subId: string, key: string, fetchFn: typeof fetch): Promise<void> {
   const headers = { Authorization: `Bearer ${key}` }
   const url = `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subId)}`
   const got = await fetchFn(url, { headers, signal: AbortSignal.timeout(8000) })

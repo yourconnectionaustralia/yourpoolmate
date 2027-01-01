@@ -13,10 +13,15 @@
 //
 // Events handled:
 //   checkout.session.completed   → founding lifetime OR first subscription payment: grant premium
-//   customer.subscription.updated→ sync status + period end; revoke if no longer active
-//   customer.subscription.deleted→ revoke premium
+//   customer.subscription.updated→ sync status + period end; close access if the plan has ended
+//   customer.subscription.deleted→ close access
 //   invoice.paid                 → renewal: keep premium, extend period end
 //   invoice.payment_failed       → mark past_due (kept premium until Stripe cancels)
+//   charge.refunded (in full),
+//   charge.dispute.created       → close access and cancel any yearly plan in Stripe
+//
+// What each event does to access is decided in _shared/membership-rules.js.
+// Closing access also ends the trial, so nobody lands back on leftover days.
 //
 // After a paid checkout, L6 (paid thanks) is sent best-effort. Mail failure
 // does not change the premium grant and does not fail the webhook.
@@ -30,6 +35,10 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import { sendPaidThanks } from "../_shared/lifecycle-email.ts"
+import { cancelSubscription } from "../_shared/delete-account.ts"
+import {
+  onInvoiceFailed, onInvoicePaid, onPaymentReversed, onSubscriptionDeleted, onSubscriptionUpdated,
+} from "../_shared/membership-rules.js"
 
 const SIGNATURE_TOLERANCE_SECONDS = 60 * 5 // reject events older than 5 min
 
@@ -94,20 +103,61 @@ async function resolveUserId(
 ): Promise<string | null> {
   if (metadataUserId) return metadataUserId
   if (!customerId) return null
-  const { data } = await db
+  const { data, error } = await db
     .from("user_profiles")
     .select("id")
     .eq("stripe_customer_id", customerId)
     .maybeSingle()
+  if (error) throw error
   return data?.id ?? null
 }
 
-// A founding lifetime payment is for life. Subscription events (an annual plan
-// bought before, or cancelled after) must never take that access away.
-async function isLifetime(db: ReturnType<typeof admin>, userId: string): Promise<boolean> {
-  const { data, error } = await db.from("user_profiles").select("plan").eq("id", userId).maybeSingle()
+async function stripeGet(path: string): Promise<any> {
+  const key = Deno.env.get("STRIPE_SECRET_KEY")
+  if (!key) throw new Error("STRIPE_SECRET_KEY not set")
+  const r = await fetch(`https://api.stripe.com/v1/${path}`, { headers: { "Authorization": `Bearer ${key}` } })
+  if (!r.ok) throw new Error(`Stripe lookup failed: ${r.status} ${path.split("?")[0]}`)
+  return await r.json()
+}
+
+// Who made a payment that is now refunded or disputed. A one-off founding
+// payment made before January 2027 has no Stripe customer and no user id on the
+// charge, so the last step asks Stripe for the checkout it came from.
+async function resolvePayer(db: ReturnType<typeof admin>, obj: any, isDispute: boolean): Promise<string | null> {
+  let charge = obj
+  // A dispute names the charge, not the customer. Look it up.
+  if (isDispute && typeof obj.charge === "string") {
+    charge = await stripeGet(`charges/${encodeURIComponent(obj.charge)}`)
+  }
+  const known = await resolveUserId(db, charge.metadata?.user_id, charge.customer ?? undefined)
+  if (known) return known
+  const payment = charge.payment_intent ?? obj.payment_intent
+  if (typeof payment !== "string") return null
+  const found = await stripeGet(`checkout/sessions?limit=1&payment_intent=${encodeURIComponent(payment)}`)
+  const session = found?.data?.[0]
+  return session?.metadata?.user_id ?? session?.client_reference_id ?? null
+}
+
+// Read the member, let the rule decide, save the result. Returns the row as it
+// was before the change, or null when nothing was changed.
+async function applyRule(
+  db: ReturnType<typeof admin>,
+  userId: string,
+  label: string,
+  rule: (profile: any) => Record<string, unknown> | null,
+): Promise<any | null> {
+  const { data: profile, error } = await db.from("user_profiles")
+    .select("is_premium, plan, trial_ends_at, premium_since, stripe_subscription_id, subscription_status")
+    .eq("id", userId)
+    .maybeSingle()
   if (error) throw error
-  return data?.plan === "founding_lifetime"
+  if (!profile) { console.warn(`${label}: no profile for ${userId}`); return null }
+  const update = rule(profile)
+  if (!update) { console.log(`${label}: nothing to change for ${userId}`); return null }
+  const saved = await db.from("user_profiles").update(update).eq("id", userId)
+  if (saved.error) throw saved.error
+  console.log(`${label}: saved for ${userId} (premium=${update.is_premium ?? profile.is_premium})`)
+  return profile
 }
 
 serve(async (req) => {
@@ -186,20 +236,7 @@ serve(async (req) => {
         const userId = await resolveUserId(db, sub.metadata?.user_id, sub.customer)
         if (!userId) { console.warn("subscription.updated: user unresolved"); break }
 
-        // active/trialing → keep premium; anything else → revoke access.
-        // A founding lifetime member keeps premium whatever an old subscription does.
-        const active = sub.status === "active" || sub.status === "trialing"
-        const lifetime = await isLifetime(db, userId)
-        const { error } = await db.from("user_profiles").update({
-          is_premium: active || lifetime,
-          subscription_status: sub.status,
-          stripe_subscription_id: sub.id,
-          current_period_end: sub.current_period_end
-            ? new Date(sub.current_period_end * 1000).toISOString()
-            : null,
-        }).eq("id", userId)
-        if (error) throw error
-        console.log(`Subscription ${sub.id} → ${sub.status} (premium=${active || lifetime}) for ${userId}`)
+        await applyRule(db, userId, `Subscription ${sub.id} ${sub.status}`, (p) => onSubscriptionUpdated(p, sub))
         break
       }
 
@@ -208,13 +245,7 @@ serve(async (req) => {
         const sub = event.data.object
         const userId = await resolveUserId(db, sub.metadata?.user_id, sub.customer)
         if (!userId) { console.warn("subscription.deleted: user unresolved"); break }
-        const lifetime = await isLifetime(db, userId)
-        const { error } = await db.from("user_profiles").update({
-          is_premium: lifetime,
-          subscription_status: "canceled",
-        }).eq("id", userId)
-        if (error) throw error
-        console.log(`Sub deleted for ${userId} (lifetime=${lifetime})`)
+        await applyRule(db, userId, `Subscription ${sub.id} ended`, (p) => onSubscriptionDeleted(p, sub))
         break
       }
 
@@ -224,13 +255,8 @@ serve(async (req) => {
         const customerId: string | undefined = inv.customer
         const userId = await resolveUserId(db, inv.subscription_details?.metadata?.user_id, customerId)
         if (!userId) break
-        const periodEnd = inv.lines?.data?.[0]?.period?.end
-        const { error } = await db.from("user_profiles").update({
-          is_premium: true,
-          subscription_status: "active",
-          ...(periodEnd ? { current_period_end: new Date(periodEnd * 1000).toISOString() } : {}),
-        }).eq("id", userId)
-        if (error) throw error
+        const applied = await applyRule(db, userId, `Invoice ${inv.id} paid`, (p) => onInvoicePaid(p, inv))
+        if (!applied) break
         // First subscription invoice only. Renewals (subscription_cycle) must
         // not send another thanks email. Once-only also blocks a second L6
         // if checkout.session.completed already sent it.
@@ -253,9 +279,7 @@ serve(async (req) => {
         const inv = event.data.object
         const userId = await resolveUserId(db, inv.subscription_details?.metadata?.user_id, inv.customer)
         if (!userId) break
-        const { error } = await db.from("user_profiles")
-          .update({ subscription_status: "past_due" }).eq("id", userId)
-        if (error) throw error
+        await applyRule(db, userId, `Invoice ${inv.id} failed`, (p) => onInvoiceFailed(p, inv))
         break
       }
 
@@ -270,8 +294,9 @@ serve(async (req) => {
       // There are no change-of-mind refunds (decided 3 Dec 2026), so a refund
       // only happens when we choose to give one (Australian Consumer Law, say).
       // A partial refund keeps access. A chargeback removes it straight away.
-      // plan is cleared too, so a refunded founding place frees up and
-      // isLifetime() no longer protects the account.
+      // plan is cleared too, so a refunded founding place frees up. A yearly
+      // plan is cancelled in Stripe as well, or it would charge them again
+      // next year.
       case "charge.refunded":
       case "charge.dispute.created": {
         const obj = event.data.object
@@ -280,27 +305,15 @@ serve(async (req) => {
           console.log(`Charge ${obj.id} partly refunded; access kept`)
           break
         }
-        let customerId: string | undefined = obj.customer
-        if (!customerId && isDispute && typeof obj.charge === "string") {
-          // A dispute names the charge, not the customer. Look it up.
-          const key = Deno.env.get("STRIPE_SECRET_KEY")
-          if (key) {
-            const r = await fetch(`https://api.stripe.com/v1/charges/${encodeURIComponent(obj.charge)}`, {
-              headers: { "Authorization": `Bearer ${key}` },
-            })
-            if (!r.ok) throw new Error(`charge lookup failed: ${r.status}`)
-            customerId = (await r.json())?.customer ?? undefined
-          }
-        }
-        const userId = await resolveUserId(db, obj.metadata?.user_id, customerId)
+        const userId = await resolvePayer(db, obj, isDispute)
         if (!userId) { console.warn(`${event.type}: user unresolved for ${obj.id}`); break }
-        const { error } = await db.from("user_profiles").update({
-          is_premium: false,
-          plan: null,
-          subscription_status: isDispute ? "disputed" : "refunded",
-        }).eq("id", userId)
-        if (error) throw error
-        console.log(`${event.type}: premium removed for ${userId}`)
+        const before = await applyRule(db, userId, event.type, (p) => onPaymentReversed(p, { dispute: isDispute }))
+        // Safe to repeat: if this fails Stripe sends the event again.
+        if (before?.stripe_subscription_id) {
+          const key = Deno.env.get("STRIPE_SECRET_KEY")
+          if (!key) throw new Error("STRIPE_SECRET_KEY not set")
+          await cancelSubscription(before.stripe_subscription_id, key, fetch)
+        }
         break
       }
 
