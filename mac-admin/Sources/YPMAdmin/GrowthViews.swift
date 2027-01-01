@@ -12,7 +12,7 @@ struct PeriodPicker: View {
             Text("90 days").tag(90)
         }
         .pickerStyle(.segmented)
-        .help("The days covered by the website and social numbers")
+        .help("The days covered by the website, social and ad numbers")
     }
 }
 

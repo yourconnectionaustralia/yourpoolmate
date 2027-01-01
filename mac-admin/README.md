@@ -10,6 +10,7 @@ from the PWA: nothing in this folder is part of the Vite build or Cloudflare dep
 | Dashboard | The one thing to do this week (same rule as the Monday email), the steps from a post to a payment, members, revenue, water tests, what needs a look, trials ending in 7 days, best posts |
 | Website | Google Analytics: visitors, how many are in Australia, Start free presses, a day-by-day chart against the period before, where visits came from, pages, tagged links, app screens |
 | Social | Facebook and Instagram through Buffer: times seen, reactions, clicks, each post's numbers and the website visits it brought, what's scheduled, drafts, posts that failed |
+| Ads | Paid Facebook and Instagram ads from Meta: spend, times shown, link clicks, cost a click, the website visits and sign-ups each ad brought, whether it is running, budget and dates |
 | Sign-ups | Every member with sign-up date, status, trial end, where they came from, postcode, last seen (searchable, sortable) |
 | Revenue | Stripe gross/net/fees/refunds (30 and 90 days), net by month, recent payments. Says clearly when Stripe is in test mode |
 | Emails sent | Lifecycle, weekly reminder, monthly report and news sends from the app's records, plus Resend's own log when the key allows it |
@@ -19,20 +20,21 @@ from the PWA: nothing in this folder is part of the Vite build or Cloudflare dep
 | Ideas | A Claude chat that knows the product, pricing, customer and today's numbers. Save any answer as an idea and track it |
 
 Your own accounts, guests and unconfirmed emails are left out of every count. Sign-ups has a switch to show them.
-The app refreshes itself every 15 minutes (website and social every 3 hours). ⌘R refreshes now, ⌘1 to ⌘0 jump between screens.
+The app refreshes itself every 15 minutes (website, social and ads every 3 hours). ⌘R refreshes now, ⌘1 to ⌘0 jump between screens.
 
-## Connecting the website and social numbers
+## Connecting the website, social and ad numbers
 
-Until a key is in, the Website and Social screens show the steps, with links. The keys are
+Until a key is in, the Website, Social and Ads screens show the steps, with links. The keys are
 Supabase edge function secrets, and they work as soon as they are saved (no redeploy):
 
 | Secret | What it is |
 |---|---|
 | `GA4_SERVICE_ACCOUNT` | The whole JSON key file of a Google service account that is a Viewer on the Analytics property |
 | `BUFFER_API_KEY` | A personal key from Buffer, Settings, API |
+| `META_ADS_TOKEN` | A Meta system user token with `ads_read` only, on a system user that has View performance on the ad account |
 | `GA4_PROPERTY_ID` | Only if the Analytics property changes. The default is in `admin-marketing.js` |
 
-Both are only ever read from. Buffer has no follower counts, and it allows about 2,000 requests a
+All are only ever read from. Each ad needs its own `utm_campaign` in its URL parameters for visits and sign-ups to be matched to it. Buffer has no follower counts, and it allows about 2,000 requests a
 month on the free plan, so answers are kept for 15 minutes.
 
 ## How it stays secure
@@ -72,5 +74,5 @@ screen, saves a picture beside the log and quits. `YPM_SELFTEST_DATA=<folder>` f
 
 - `supabase/functions/admin-console/` — the one endpoint the app calls
 - `supabase/functions/_shared/admin-*.js` — rules, email rendering, Claude context (tested by `admin.test.js`)
-- `supabase/functions/_shared/admin-marketing.js` — Google Analytics and Buffer (tested by `admin-marketing.test.js`)
+- `supabase/functions/_shared/admin-marketing.js` — Google Analytics, Buffer and Meta ads (tested by `admin-marketing.test.js`)
 - `supabase/migrations/032_admin_console.sql` — admin tables, all service-role only

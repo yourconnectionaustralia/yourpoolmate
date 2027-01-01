@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
-  campaignIn, cleanPeriod, gaBatches, gaRows, loadSocial, loadWeb, marketingBrief, matchVisits, parseServiceAccount, POSTS_QUERY,
+  adNumbers, adRanges, adState, campaignIn, cleanPeriod, gaBatches, gaRows, loadAds, loadSocial, loadWeb, marketingBrief, matchAds, matchVisits,
+  parseServiceAccount, POSTS_QUERY,
   periodFor, seenBy, shapeAttention, shapePath, shapePost, shapeSignups, shapeWeb, signedGoogleJwt, sourceName,
 } from "./admin-marketing.js"
 
@@ -247,4 +248,110 @@ test("the path, the to-do list and the chat brief", async () => {
   assert.deepEqual(shapeAttention({ web: { configured: false }, social: { configured: false }, now: NOW }), [])
   assert.match(marketingBrief({ days: 7, web, social }), /26 visitors .* 17 of them in Australia/)
   assert.equal(marketingBrief({ days: 7, web: { configured: false }, social: { configured: false } }), "")
+})
+
+// ── Meta ads ─────────────────────────────────────────────────────
+
+const AD_NOW = new Date("2027-01-06T01:00:00Z") // noon in Melbourne
+const paidAd = (id, name, tag, extra = {}) => ({
+  id, name, effective_status: "ACTIVE", preview_shareable_link: `https://fb.me/${id}`,
+  campaign: { id: "c1", name: "Paid test", daily_budget: "500", start_time: "2027-01-04T00:00:00+1100", stop_time: "2027-01-18T00:00:00+1100" },
+  adset: { id: "s1", name: "Victoria 35+" },
+  creative: { id: `cr${id}`, title: "Know what your pool needs", body: "Free for 30 days", thumbnail_url: "https://x/y.jpg", url_tags: `utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=${tag}` },
+  ...extra,
+})
+const AD_ROWS = [{ ad_id: "1", spend: "7.35", impressions: "900", reach: "700", inline_link_clicks: "8", actions: [{ action_type: "link_click", value: "9" }, { action_type: "post_engagement", value: "30" }] }]
+const AD_TOTALS = [
+  { date_start: "2026-12-30", date_stop: "2027-01-05", spend: "10.00", impressions: "1500", reach: "1100", actions: [{ action_type: "link_click", value: "12" }] },
+  { date_start: "2027-01-06", date_stop: "2027-01-06", spend: "1.2", impressions: "80", reach: "75" },
+]
+
+function metaApi({ ads = [paidAd("1", "A video", "paid-jan27-sorted"), paidAd("2", "B strip", "paid-jan27-strip")], status = 1, problem } = {}) {
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    const u = new URL(url)
+    calls.push({ u, init })
+    if (problem) return reply({ error: problem }, 400)
+    if (u.pathname.endsWith("/ads")) return reply({ data: ads })
+    if (u.pathname.endsWith("/insights")) return reply({ data: u.searchParams.get("level") === "ad" ? AD_ROWS : AD_TOTALS })
+    return reply({ name: "Your Pool Mate", currency: "AUD", account_status: status })
+  }
+  return { calls, fetchImpl }
+}
+
+test("ad numbers: money in cents, quiet stretches are zero, the key stays out of addresses", async () => {
+  const { fetchImpl, calls } = metaApi()
+  const a = await loadAds({ token: " secret ", days: 7, fetchImpl, now: AD_NOW })
+  assert.equal(a.error, null)
+  assert.deepEqual(a.totals.current, { spend: 1000, shown: 1500, reach: 1100, clicks: 12 })
+  assert.deepEqual(a.totals.previous, { spend: 0, shown: 0, reach: 0, clicks: 0 })
+  assert.equal(a.totals.today.spend, 120)
+  assert.deepEqual(a.ads.map((x) => [x.name, x.state, x.spend, x.clicks, x.tag]), [
+    ["A video", "running", 735, 9, "paid-jan27-sorted"], ["B strip", "running", 0, 0, "paid-jan27-strip"],
+  ])
+  assert.deepEqual(a.campaigns, [{
+    id: "c1", name: "Paid test", state: "running", daily_budget: 500, lifetime_budget: null,
+    starts: "2027-01-04T00:00:00+11:00", ends: "2027-01-18T00:00:00+11:00",
+  }])
+  for (const c of calls) {
+    assert.match(c.u.href, /^https:\/\/graph\.facebook\.com\/v\d+\.0\/act_1192962536547008(\/|\?)/)
+    assert.doesNotMatch(c.u.href, /secret/)
+    assert.equal(c.init.headers.Authorization, "Bearer secret")
+    assert.equal(c.init.method, undefined) // read only
+  }
+  assert.equal(adNumbers({ inline_link_clicks: "4" }).clicks, 4)
+})
+
+test("ads cover the same Melbourne days as the website numbers", () => {
+  assert.deepEqual(adRanges(7, AD_NOW), {
+    current: { since: "2026-12-30", until: "2027-01-05" },
+    previous: { since: "2026-12-23", until: "2026-12-29" },
+    today: { since: "2027-01-06", until: "2027-01-06" },
+  })
+})
+
+test("switched on is not the same as running", () => {
+  const s = (status, now) => adState(status, "2027-01-04T00:00:00+11:00", "2027-01-18T00:00:00+11:00", new Date(now))
+  assert.equal(s("ACTIVE", "2027-01-01T00:00:00Z"), "scheduled")
+  assert.equal(s("ACTIVE", "2027-01-05T00:00:00Z"), "running")
+  assert.equal(s("ACTIVE", "2027-01-18T00:00:00Z"), "finished")
+  assert.equal(s("CAMPAIGN_PAUSED", "2027-01-05T00:00:00Z"), "paused")
+  assert.equal(s("DISAPPROVED", "2027-01-05T00:00:00Z"), "rejected")
+  assert.equal(s("PENDING_REVIEW", "2027-01-05T00:00:00Z"), "review")
+})
+
+test("ads are matched to visits and sign-ups by tag, whatever the source", async () => {
+  const loaded = await loadAds({ token: "k", days: 7, now: AD_NOW, ...metaApi() })
+  const web = { campaigns: [
+    { campaign: "paid-jan27-sorted", source: "Facebook", sessions: 5 }, { campaign: "paid-jan27-sorted", source: "Instagram", sessions: 2 },
+    { campaign: "post-7", source: "Facebook", sessions: 9 },
+  ] }
+  const signups = { current: {}, previous: {}, campaigns: [{ name: "paid-jan27-sorted", count: 1 }, { name: "post-7", count: 4 }] }
+  const ads = matchAds(loaded, web, signups)
+  assert.deepEqual(ads.ads.map((a) => [a.visits, a.joined]), [[7, 1], [0, 0]])
+  assert.equal(ads.joined, 1)
+  assert.equal(matchAds(loaded, { configured: false }, signups).ads[0].visits, null)
+  assert.deepEqual(matchAds({ configured: false, error: null }, web, signups), { configured: false, error: null })
+
+  const social = { totals: { current: { seen: 200 }, previous: { seen: 50 } } }
+  const path = shapePath({ web, social, ads, signups })
+  assert.deepEqual([path[0].label, path[0].value, path[0].previous], ["Saw a post or ad", 1300, 50])
+  assert.match(marketingBrief({ days: 7, ads }), /\$10\.00 AUD spent, shown 1500 times, 12 link clicks/)
+})
+
+test("ad problems reach the to-do list and say what to do", async () => {
+  const rejected = paidAd("3", "C home", "x", { effective_status: "DISAPPROVED", ad_review_feedback: { global: { "Personal health": "..." } } })
+  const ads = await loadAds({ token: "k", days: 7, now: AD_NOW, ...metaApi({ ads: [paidAd("1", "A", "y"), rejected], status: 3 }) })
+  assert.equal(ads.ads[0].name, "C home")
+  assert.equal(ads.campaigns[0].state, "running")
+  const todo = shapeAttention({ ads, now: AD_NOW })
+  assert.deepEqual(todo.map((t) => [t.title, t.section]), [["Your Meta ad account needs attention", "ads"], ['Meta rejected the ad "C home"', "ads"]])
+  assert.equal(todo[1].detail, "Personal health")
+
+  const load = async (problem) => (await loadAds({ token: "k", days: 7, now: AD_NOW, ...metaApi({ problem }) })).error
+  assert.match(await load({ code: 190, message: "expired" }), /META_ADS_TOKEN/)
+  assert.match(await load({ code: 200, message: "no" }), /View performance/)
+  assert.match(await load({ code: 17, message: "limit" }), /slow down/)
+  assert.match(await load({ code: 100, message: "Tried accessing nonexisting field" }), /nonexisting field/)
+  assert.deepEqual(await loadAds({ token: "", days: 7 }), { configured: false, error: null })
 })

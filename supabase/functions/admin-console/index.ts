@@ -24,9 +24,9 @@
 // SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, STRIPE_SECRET_KEY,
 // RESEND_API_KEY, EMAIL_ALLOWLIST, LIFECYCLE_CRON_SECRET (or UNSUBSCRIBE_SECRET).
 // Optional: ADMIN_MODEL (default claude-opus-5-5).
-// Website and social numbers (each part shows set-up steps until its key is in):
-// GA4_SERVICE_ACCOUNT (the JSON key file), BUFFER_API_KEY, and GA4_PROPERTY_ID
-// only if the Analytics property ever changes.
+// Website, social and ad numbers (each part shows set-up steps until its key is
+// in): GA4_SERVICE_ACCOUNT (the JSON key file), BUFFER_API_KEY, META_ADS_TOKEN
+// (ads_read only), and GA4_PROPERTY_ID only if the Analytics property changes.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.2"
 import {
@@ -38,7 +38,7 @@ import { EDM_SCHEMA, edmPayload, normaliseDraft, renderEdm } from "../_shared/ad
 import { EDM_SYSTEM, IDEAS_SYSTEM } from "../_shared/admin-context.js"
 import { FROM_ADDRESS, REPLY_TO } from "../_shared/lifecycle-rules.js"
 import {
-  cleanPeriod, loadSocial, loadWeb, marketingBrief, matchVisits, periodFor, shapeAttention, shapePath, shapeSignups,
+  cleanPeriod, loadAds, loadSocial, loadWeb, marketingBrief, matchAds, matchVisits, periodFor, shapeAttention, shapePath, shapeSignups,
 } from "../_shared/admin-marketing.js"
 import { nextStep, weeklyNumbers } from "../_shared/owner-weekly-report.js"
 
@@ -283,23 +283,25 @@ async function allRows(db: Db, table: string, columns: string, since: string | n
   return rows
 }
 
-// ─── Website and social ──────────────────────────────────────
+// ─── Website, social and ads ─────────────────────────────────
 
 // Buffer allows about 2,000 requests a month and its numbers change once a
 // day; Analytics is a few hours behind. So keep an answer for a while.
 const MARKETING_KEEP_MS = 15 * 60 * 1000
-const marketingKept = new Map<number, { at: number; web: Json; social: Json }>()
+const marketingKept = new Map<number, { at: number; web: Json; social: Json; ads: Json }>()
 
 async function marketingSources(days: number, fresh = false) {
   const kept = marketingKept.get(days)
   if (!fresh && kept && Date.now() - kept.at < MARKETING_KEEP_MS) return kept
-  const [web, social]: Json[] = await Promise.all([
+  const [web, social, ads]: Json[] = await Promise.all([
     loadWeb({ serviceAccount: Deno.env.get("GA4_SERVICE_ACCOUNT"), propertyId: (Deno.env.get("GA4_PROPERTY_ID") ?? "").trim() || undefined, days }),
     loadSocial({ key: Deno.env.get("BUFFER_API_KEY"), days }),
+    loadAds({ token: Deno.env.get("META_ADS_TOKEN"), days }),
   ])
   matchVisits(social, web)
-  const out = { at: Date.now(), web, social }
-  // A problem James is about to fix shouldn't stick around.
+  const out = { at: Date.now(), web, social, ads }
+  // A problem James is about to fix shouldn't stick around. Ads don't count
+  // here: without their key, every look would use up Buffer's requests.
   if (web.configured && social.configured && !web.error && !social.error) marketingKept.set(days, out)
   return out
 }
@@ -308,7 +310,7 @@ async function marketing(db: Db, b: Json) {
   const days = cleanPeriod(b.days)
   const now = new Date()
   const period = periodFor(days, now)
-  const [{ web, social }, users, tests, profiles, owner] = await Promise.all([
+  const [{ web, social, ads: loadedAds }, users, tests, profiles, owner] = await Promise.all([
     marketingSources(days, b.fresh === true),
     loadUsers(db),
     allRows(db, "water_tests", "id, user_id, created_at"),
@@ -317,15 +319,17 @@ async function marketing(db: Db, b: Json) {
   ])
   const ownerEmail = owner?.email ?? null
   const signups = shapeSignups({ users, tests, profiles, ownerEmail, period })
+  const ads = matchAds(loadedAds, web, signups)
   return {
     generated_at: now.toISOString(),
     days,
     next_step: nextStep(weeklyNumbers({ users, profiles, tests, ownerEmail, now })),
     web,
     social,
+    ads,
     signups,
-    path: shapePath({ web, social, signups }),
-    attention: shapeAttention({ web, social, now }),
+    path: shapePath({ web, social, ads, signups }),
+    attention: shapeAttention({ web, social, ads, now }),
   }
 }
 

@@ -1,6 +1,7 @@
 import Foundation
 
-// The "marketing" action: Google Analytics, Buffer and sign-ups for one period.
+// The "marketing" action: Google Analytics, Buffer, Meta ads and sign-ups for one period.
+// The ads part is in AdsView.swift.
 
 struct Marketing: Decodable {
     let generatedAt: String
@@ -8,6 +9,7 @@ struct Marketing: Decodable {
     let nextStep: String
     let web: WebNumbers
     let social: SocialNumbers
+    let ads: AdsNumbers?
     let signups: SignupNumbers
     let path: [PathStep]
     let attention: [Attention]

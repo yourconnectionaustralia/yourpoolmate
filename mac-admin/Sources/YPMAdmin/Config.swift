@@ -19,7 +19,7 @@ enum Config {
     static let stripeDashboard = URL(string: "https://dashboard.stripe.com")!
     static let resendDashboard = URL(string: "https://resend.com/emails")!
 
-    // Website and social. Their keys are Supabase secrets, never in this app.
+    // Website, social and ads. Their keys are Supabase secrets, never in this app.
     static let supabaseSecrets = URL(string: "https://supabase.com/dashboard/project/chmjvbuesynicrmtkrqp/functions/secrets")!
     static let analyticsHome = URL(string: "https://analytics.google.com/analytics/web/#/a410572286p557185391/reports/intelligenthome")!
     static let analyticsAdmin = URL(string: "https://analytics.google.com/analytics/web/#/a410572286p557185391/admin")!
@@ -27,4 +27,7 @@ enum Config {
     static let googleServiceAccounts = URL(string: "https://console.cloud.google.com/iam-admin/serviceaccounts")!
     static let bufferHome = URL(string: "https://publish.buffer.com")!
     static let bufferKeys = URL(string: "https://publish.buffer.com/settings/api")!
+    static let adsManager = URL(string: "https://adsmanager.facebook.com/adsmanager/manage/ads?act=1192962536547008")!
+    static let metaApps = URL(string: "https://developers.facebook.com/apps/")!
+    static let metaSystemUsers = URL(string: "https://business.facebook.com/settings/system-users?business_id=1871995214003007")!
 }

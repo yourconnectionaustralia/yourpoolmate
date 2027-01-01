@@ -15,7 +15,7 @@ struct DashboardView: View {
                     } else if let e = state.marketingError {
                         ProblemNote(text: e)
                     } else {
-                        HStack { ProgressView().controlSize(.small); Text("Loading website and social numbers…").foregroundStyle(.secondary) }
+                        HStack { ProgressView().controlSize(.small); Text("Loading website, social and ad numbers…").foregroundStyle(.secondary) }
                             .frame(maxWidth: .infinity).padding()
                     }
 
@@ -45,6 +45,10 @@ struct DashboardView: View {
                                 }
                             }
                         }
+                    }
+
+                    if let m = state.marketing, let ads = m.ads, !(ads.ads ?? []).isEmpty {
+                        AdsCard(ads: ads, days: m.days)
                     }
 
                     HStack(alignment: .top, spacing: 12) {
@@ -160,7 +164,7 @@ struct NeedsALook: View {
 extension NeedsALook {
     private func rows(_ list: [Attention]) -> some View {
         ForEach(list) { a in
-            AttentionRow(level: a.level, title: a.title, detail: a.detail) { state.section = a.section == "website" ? .website : .social }
+            AttentionRow(level: a.level, title: a.title, detail: a.detail) { state.section = Section.allCases.first { $0.key == a.section } ?? .social }
         }
     }
 }

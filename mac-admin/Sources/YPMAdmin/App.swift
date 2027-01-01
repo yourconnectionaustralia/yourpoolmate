@@ -20,9 +20,10 @@ struct YPMAdminApp: App {
                     .keyboardShortcut("r", modifiers: .command)
             }
             CommandMenu("Go") {
+                // Ten number keys, so a screen added later has a menu item and no shortcut.
                 ForEach(Array(Section.allCases.enumerated()), id: \.element) { i, s in
                     Button(s.rawValue) { state.section = s }
-                        .keyboardShortcut(KeyEquivalent(Character("\((i + 1) % 10)")), modifiers: .command)
+                        .keyboardShortcut(i < 10 ? KeyboardShortcut(KeyEquivalent(Character("\((i + 1) % 10)")), modifiers: .command) : nil)
                 }
             }
         }
@@ -49,11 +50,12 @@ enum Section: String, CaseIterable, Identifiable {
     case feedback = "Feedback"
     case ideas = "Ideas"
     case security = "Security"
+    case ads = "Ads" // last, so the other screens keep their number keys
     var id: String { rawValue }
 
     static let groups: [(title: String?, items: [Section])] = [
         (nil, [.dashboard]),
-        ("Growth", [.website, .social, .members, .revenue]),
+        ("Growth", [.website, .social, .ads, .members, .revenue]),
         ("Members", [.edm, .emails, .feedback]),
         ("Back office", [.ideas, .security]),
     ]
@@ -64,6 +66,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .dashboard: return "gauge.with.dots.needle.33percent"
         case .website: return "globe"
         case .social: return "hand.thumbsup"
+        case .ads: return "megaphone"
         case .members: return "person.2"
         case .revenue: return "dollarsign.circle"
         case .emails: return "envelope"
@@ -95,7 +98,7 @@ final class AppState: ObservableObject {
     @Published var marketing: Marketing?
     @Published var marketingLoading = false
     @Published var marketingError: String?
-    /// Days covered by the website and social numbers.
+    /// Days covered by the website, social and ad numbers.
     @Published var days: Int = {
         let saved = UserDefaults.standard.integer(forKey: "days")
         return [7, 28, 90].contains(saved) ? saved : 28
@@ -312,7 +315,7 @@ struct MainView: View {
     private func badge(_ s: Section) -> Int {
         switch s {
         case .feedback: return state.overview?.feedbackOpen ?? 0
-        case .website, .social:
+        case .website, .social, .ads:
             return state.marketing?.attention.filter { $0.level != "info" && $0.section == s.key }.count ?? 0
         default: return 0
         }
@@ -323,6 +326,7 @@ struct MainView: View {
         case .dashboard: DashboardView()
         case .website: WebsiteView()
         case .social: SocialView()
+        case .ads: AdsView()
         case .members: MembersView()
         case .revenue: RevenueView()
         case .emails: EmailsView()
