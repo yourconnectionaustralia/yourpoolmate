@@ -1,13 +1,15 @@
 // File: supabase/functions/_shared/admin-marketing.js
-// Website and social numbers for the Mac admin app.
+// Website, social and ad numbers for the Mac admin app.
 //
 //   Website  Google Analytics Data API, read with a service account
 //            (secret GA4_SERVICE_ACCOUNT: the whole JSON key file).
 //   Social   Buffer API, which already sends the Facebook and Instagram posts
 //            (secret BUFFER_API_KEY: a personal key). It gives numbers per
 //            post, refreshed once a day. It has no follower counts.
+//   Ads      Meta Marketing API, for paid Facebook and Instagram ads
+//            (secret META_ADS_TOKEN: a system user token with ads_read only).
 //
-// Both are read-only. Nothing here changes a post or a setting.
+// All read-only. Nothing here changes a post, an ad or a setting.
 // No Deno APIs: the caller passes in keys and fetch, so node:test can run it.
 
 import { hasPaid, isRealMember, melbourneMidnight, melbourneParts } from "./owner-weekly-report.js"
@@ -25,6 +27,11 @@ const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 const GA_API = "https://analyticsdata.googleapis.com/v1beta"
 const GA_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
 const BUFFER_API = "https://api.buffer.com"
+
+// Not a secret: the number in the Ads Manager web address for Your Pool Mate.
+export const META_AD_ACCOUNT = "1192962536547008"
+// Meta switches old versions off after a year or two. Newest as of Jan 2027.
+const META_API = "https://graph.facebook.com/v27.0"
 
 /** A problem James can fix. `message` is shown in the app as is. */
 export class SetupError extends Error {}
@@ -467,7 +474,175 @@ export async function loadSocial({ key, days, fetchImpl = fetch, now = new Date(
   }
 }
 
+// ── Meta ads ─────────────────────────────────────────────────────
+
+const AD_FIELDS = [
+  "id", "name", "effective_status", "issues_info", "ad_review_feedback", "preview_shareable_link",
+  "campaign{id,name,daily_budget,lifetime_budget,start_time,stop_time}",
+  "adset{id,name,daily_budget,lifetime_budget,start_time,end_time}",
+  "creative{id,title,body,thumbnail_url,url_tags}",
+].join(",")
+const AD_METRICS = "spend,impressions,reach,inline_link_clicks,actions"
+
+/** The same full days as the website numbers, the stretch before, and today. */
+export function adRanges(days, now) {
+  const p = melbourneParts(now)
+  const key = (back) => new Date(Date.UTC(p.y, p.m - 1, p.d - back)).toISOString().slice(0, 10)
+  return {
+    current: { since: key(days), until: key(1) },
+    previous: { since: key(days * 2), until: key(days + 1) },
+    today: { since: key(0), until: key(0) },
+  }
+}
+
+const cents = (dollars) => Math.round((Number(dollars) || 0) * 100)
+
+/** Meta leaves a stretch out when nothing was shown, so no row means zero. */
+export function adNumbers(row) {
+  const action = (type) => (row?.actions ?? []).find((a) => a.action_type === type)?.value
+  return {
+    spend: cents(row?.spend),
+    shown: Number(row?.impressions) || 0,
+    reach: Number(row?.reach) || 0,
+    clicks: Number(action("link_click") ?? row?.inline_link_clicks) || 0,
+  }
+}
+
+// Meta writes +1100 where the Mac's date reader wants +11:00.
+const isoTime = (t) => (t ? String(t).replace(/([+-]\d\d)(\d\d)$/, "$1:$2") : null)
+
+/** Meta says ACTIVE for an ad that is switched on, even before its start date. */
+export function adState(status, starts, ends, now) {
+  if (status === "ACTIVE") {
+    if (starts && Date.parse(starts) > now.getTime()) return "scheduled"
+    return ends && Date.parse(ends) <= now.getTime() ? "finished" : "running"
+  }
+  if (status === "DISAPPROVED") return "rejected"
+  if (status === "WITH_ISSUES" || status === "PENDING_BILLING_INFO") return "problem"
+  if (["PENDING_REVIEW", "IN_PROCESS", "PREAPPROVED"].includes(status)) return "review"
+  return "paused"
+}
+
+const AD_ORDER = ["rejected", "problem", "running", "scheduled", "review", "paused", "finished"]
+
+export function shapeAds({ account, ads, perAd, totals, ranges, now }) {
+  const byAd = new Map((perAd ?? []).map((r) => [r.ad_id, r]))
+  const total = (r) => adNumbers((totals ?? []).find((t) => t.date_start === r.since && t.date_stop === r.until))
+  const list = (ads ?? []).map((a) => {
+    const starts = isoTime(a.adset?.start_time ?? a.campaign?.start_time)
+    const ends = isoTime(a.adset?.end_time ?? a.campaign?.stop_time)
+    const feedback = Object.keys(a.ad_review_feedback?.global ?? {})[0]
+    return {
+      id: a.id,
+      name: a.name,
+      state: adState(a.effective_status, starts, ends, now),
+      problem: a.issues_info?.[0]?.error_summary || feedback || null,
+      campaign_id: a.campaign?.id ?? "",
+      audience: a.adset?.name ?? null,
+      title: a.creative?.title ?? null,
+      text: a.creative?.body ?? null,
+      thumbnail: a.creative?.thumbnail_url ?? null,
+      link: a.preview_shareable_link ?? null,
+      tag: campaignIn(`?${a.creative?.url_tags ?? ""}`),
+      starts,
+      ends,
+      ...adNumbers(byAd.get(a.id)),
+      visits: null,
+      joined: null,
+    }
+  }).sort((a, b) => AD_ORDER.indexOf(a.state) - AD_ORDER.indexOf(b.state) || b.spend - a.spend || a.name.localeCompare(b.name))
+
+  const campaigns = new Map()
+  for (const a of ads ?? []) {
+    const c = a.campaign
+    if (!c?.id || campaigns.has(c.id)) continue
+    // The budget sits on the campaign or on its ad sets. Meta counts it in cents.
+    const sets = new Map(ads.filter((x) => x.campaign?.id === c.id && x.adset?.id).map((x) => [x.adset.id, x.adset]))
+    const budget = (key) => Number(c[key]) || [...sets.values()].reduce((n, x) => n + (Number(x[key]) || 0), 0) || null
+    const mine = list.filter((x) => x.campaign_id === c.id)
+    const times = (key) => mine.map((x) => x[key]).filter(Boolean).sort((x, y) => Date.parse(x) - Date.parse(y))
+    campaigns.set(c.id, {
+      id: c.id,
+      name: c.name,
+      // One rejected ad doesn't stop the others.
+      state: (mine.find((x) => x.state === "running") ?? mine[0]).state,
+      daily_budget: budget("daily_budget"),
+      lifetime_budget: budget("lifetime_budget"),
+      starts: times("starts")[0] ?? null,
+      // One ad with no end date means the campaign has none.
+      ends: mine.every((x) => x.ends) ? times("ends").at(-1) : null,
+    })
+  }
+  return {
+    currency: account?.currency ?? "AUD",
+    account_status: account?.account_status ?? null,
+    totals: { current: total(ranges.current), previous: total(ranges.previous), today: total(ranges.today) },
+    joined: null,
+    campaigns: [...campaigns.values()],
+    ads: list,
+  }
+}
+
+function metaProblem(status, error) {
+  const code = Number(error?.code)
+  const message = String(error?.message ?? "no answer")
+  if (code === 190) {
+    return new SetupError("Meta didn't accept the key. It may have run out or been cut short. Make a new one and save it as META_ADS_TOKEN.")
+  }
+  if ([10, 200, 270, 294].includes(code) || (code === 100 && /does not exist|missing permission/i.test(message))) {
+    return new SetupError("The key works, but it can't see the Your Pool Mate ad account. In Meta's business settings, give the system user View performance on that ad account, and make the key with ads_read ticked.")
+  }
+  if ([4, 17, 32, 613].includes(code) || (code >= 80000 && code <= 80014)) return new Error("Meta is asking us to slow down. Try again in an hour.")
+  return new Error(`Meta error ${error?.code ?? status}: ${message.slice(0, 200)}`)
+}
+
+export async function loadAds({ token, days, fetchImpl = fetch, now = new Date() }) {
+  const key = String(token ?? "").trim()
+  if (!key) return { configured: false, error: null }
+  const get = async (path, params) => {
+    const res = await fetchImpl(`${META_API}/act_${META_AD_ACCOUNT}${path}?${new URLSearchParams(params)}`, {
+      // In a header, so the key never lands in a web address or a log.
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(20_000),
+    })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok || body.error) throw metaProblem(res.status, body.error)
+    return body
+  }
+  try {
+    const ranges = adRanges(days, now)
+    const [account, ads, perAd, totals] = await Promise.all([
+      get("", { fields: "name,currency,account_status" }),
+      get("/ads", { fields: AD_FIELDS, limit: "100" }),
+      get("/insights", { level: "ad", fields: `ad_id,${AD_METRICS}`, time_range: JSON.stringify(ranges.current), limit: "500" }),
+      get("/insights", { level: "account", fields: AD_METRICS, time_ranges: JSON.stringify(Object.values(ranges)) }),
+    ])
+    return { configured: true, error: null, ...shapeAds({ account, ads: ads.data, perAd: perAd.data, totals: totals.data, ranges, now }) }
+  } catch (err) {
+    return { configured: true, error: err?.message ?? "Meta couldn't be read" }
+  }
+}
+
 // ── Putting it together ──────────────────────────────────────────
+
+/** Website visits and sign-ups each ad brought in, matched on its link's tag. */
+export function matchAds(ads, web, signups) {
+  if (!ads?.ads) return ads
+  const joinedBy = new Map((signups?.campaigns ?? []).map((c) => [c.name, c.count]))
+  // Sign-ups keep the first 40 letters of a tag.
+  const joined = (tag) => joinedBy.get(tag.slice(0, 40)) ?? 0
+  const tags = new Set(ads.ads.map((a) => a.tag).filter(Boolean))
+  return {
+    ...ads,
+    joined: signups ? [...tags].reduce((n, t) => n + joined(t), 0) : null,
+    ads: ads.ads.map((a) => !a.tag ? a : {
+      ...a,
+      // Any source: one ad runs on Facebook, Instagram and more.
+      visits: web?.campaigns ? web.campaigns.filter((c) => c.campaign === a.tag).reduce((n, c) => n + c.sessions, 0) : null,
+      joined: signups ? joined(a.tag) : null,
+    }),
+  }
+}
 
 /** Website visits each post brought in, matched on its link's campaign tag. */
 export function matchVisits(social, web) {
@@ -509,12 +684,15 @@ export function shapeSignups({ users, tests, profiles, ownerEmail, period }) {
   }
 }
 
-/** Saw a post, visited, pressed Start free, joined, tested, paid. */
-export function shapePath({ web, social, signups }) {
+/** Saw a post or ad, visited, pressed Start free, joined, tested, paid. */
+export function shapePath({ web, social, ads, signups }) {
+  const withAds = (seen, reach) => (seen == null ? null : seen + (reach ?? 0))
   const start = web?.events?.find((e) => e.name === "start_free_click")
   const step = (key, label, now, before) => ({ key, label, value: now ?? null, previous: before ?? null })
   return [
-    step("seen", "Saw a post", social?.totals?.current.seen, social?.totals?.previous.seen),
+    step("seen", ads?.totals ? "Saw a post or ad" : "Saw a post",
+      withAds(social?.totals?.current.seen, ads?.totals?.current.reach),
+      withAds(social?.totals?.previous.seen, ads?.totals?.previous.reach)),
     step("visited", "Visited the website", web?.site?.current.users, web?.site?.previous.users),
     step("start", "Pressed Start free", start?.count, start?.previous),
     step("joined", "Joined", signups.current.joined, signups.previous.joined),
@@ -526,11 +704,20 @@ export function shapePath({ web, social, signups }) {
 const LOW_QUEUE_DAYS = 5
 
 /** Things that need James, most urgent first. */
-export function shapeAttention({ web, social, now }) {
+export function shapeAttention({ web, social, ads, now }) {
   const out = []
   const add = (level, title, detail, section) => out.push({ level, title, detail, section })
   if (web?.error) add("error", "Google Analytics isn't answering", web.error, "website")
   if (social?.error) add("error", "Buffer isn't answering", social.error, "social")
+  if (ads?.error) add("error", "Meta ads aren't answering", ads.error, "ads")
+  // 1 is active. Anything else, like an unpaid bill, can stop every ad.
+  if (ads?.account_status && ads.account_status !== 1) {
+    add("error", "Your Meta ad account needs attention", "Meta doesn't have it marked as active, so ads may not run. Open Ads Manager to see why.", "ads")
+  }
+  for (const a of ads?.ads ?? []) {
+    if (a.state === "rejected") add("error", `Meta rejected the ad "${a.name}"`, a.problem ?? "Open Ads Manager to see why.", "ads")
+    if (a.state === "problem") add("error", `The ad "${a.name}" has a problem`, a.problem ?? "Open Ads Manager to see why.", "ads")
+  }
   const network = (s) => SOURCE_LABELS[s] ?? s
   for (const p of social?.failed ?? []) add("error", `${/^[aeiou]/i.test(network(p.service)) ? "An" : "A"} ${network(p.service)} post didn't go out`, p.error ?? p.text.slice(0, 120), "social")
   for (const c of social?.channels ?? []) {
@@ -560,6 +747,13 @@ export function marketingBrief(m) {
     const t = m.social.totals.current
     const best = [...m.social.posts].sort((a, b) => b.seen - a.seen)[0]
     lines.push(`Facebook and Instagram, last ${m.days} days: ${t.posts} posts, seen ${t.seen} times, ${t.interactions} reactions, comments, shares and saves, ${t.clicks} clicks.${best?.seen ? ` Most seen: "${best.text.slice(0, 100).replace(/\s+/g, " ")}" (${best.service}, ${best.seen}).` : ""}`)
+  }
+  if (m?.ads?.ads?.length) {
+    const t = m.ads.totals.current
+    const dollars = (c) => `$${(c / 100).toFixed(2)}`
+    const each = m.ads.ads.slice(0, 6).map((a) =>
+      `"${a.name}" (${a.state}${a.state === "scheduled" ? ` to start ${a.starts.slice(0, 10)}` : ""}, ${dollars(a.spend)}, ${a.clicks} link clicks)`).join("; ")
+    lines.push(`Paid Meta ads, last ${m.days} days: ${dollars(t.spend)} ${m.ads.currency} spent, shown ${t.shown} times, ${t.clicks} link clicks. Ads: ${each}.`)
   }
   return lines.join("\n")
 }
